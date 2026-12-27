@@ -4,6 +4,8 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import com.continuara.app.ui.DarkInks
+import com.continuara.app.ui.DarkStages
+import com.continuara.app.ui.LightStages
 import com.continuara.app.ui.DarkScheme
 import com.continuara.app.ui.Inks
 import com.continuara.app.ui.LightInks
@@ -43,5 +45,8 @@ class TextsTest {
         }
         check("claro", LightScheme, LightInks)
         check("oscuro", DarkScheme, DarkInks)
+        // «Estás aquí» escribe sobre la luz de cada etapa, y esa luz dibuja el hilo sobre el fondo.
+        for (c in LightStages) { assertTrue("$c", contrast(Color.White, c) >= 4.5f); assertTrue("$c", contrast(c, LightScheme.surface) >= 3f) }
+        for (c in DarkStages) { assertTrue("$c", contrast(Color(0xFF15171E), c) >= 4.5f); assertTrue("$c", contrast(c, DarkScheme.surface) >= 3f) }
     }
 }

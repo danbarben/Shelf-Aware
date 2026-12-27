@@ -2,7 +2,22 @@ package com.continuara.app.ui
 
 import com.continuara.app.t
 import com.continuara.app.tn
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import kotlin.math.PI
+import kotlin.math.sin
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.foundation.border
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -10,7 +25,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -47,6 +61,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -111,9 +126,11 @@ fun Progress(steps: List<Step>, onTint: Boolean = false) {
 /** Una parada del hilo: el comienzo de una etapa o un evento. */
 private sealed interface Stop {
     val year: Int
-    data class Start(val stage: Stage, val events: List<Event>) : Stop { override val year get() = events.first().year }
+    /** Orden de su etapa: decide el color de la luz. */
+    val light: Int
+    data class Start(val stage: Stage, val events: List<Event>, override val light: Int) : Stop { override val year get() = events.first().year }
     /** [heading]: es el primero de su año dentro de la etapa. */
-    data class Happens(val event: Event, val heading: Boolean) : Stop { override val year get() = event.year }
+    data class Happens(val event: Event, val heading: Boolean, override val light: Int) : Stop { override val year get() = event.year }
 }
 
 private class Line(val events: List<Event>, val steps: Map<String, List<Step>>, val stops: List<Stop>)
@@ -121,8 +138,8 @@ private class Line(val events: List<Event>, val steps: Map<String, List<Step>>, 
 private fun line(s: Services): Line {
     val events = s.catalog.events()
     val stages = s.catalog.stages()
-    val stops = events.groupBy { e -> stages.last { it.ord <= e.ord } }.flatMap { (stage, own) ->
-        listOf(Stop.Start(stage, own)) + own.mapIndexed { i, e -> Stop.Happens(e, i == 0 || own[i - 1].year != e.year) }
+    val stops = events.groupBy { e -> stages.last { it.ord <= e.ord } }.entries.flatMapIndexed { n, (stage, own) ->
+        listOf(Stop.Start(stage, own, n)) + own.mapIndexed { i, e -> Stop.Happens(e, i == 0 || own[i - 1].year != e.year, n) }
     }
     return Line(events, s.catalog.allSteps().groupBy { it.eventId }, stops)
 }
@@ -190,71 +207,97 @@ fun TimelineScreen(padding: PaddingValues, search: () -> Unit) {
         }
         itemsIndexed(line.stops, key = { _, stop -> when (stop) { is Stop.Start -> "etapa ${stop.stage.ord}"; is Stop.Happens -> stop.event.id } }) { i, stop ->
             val passed = started != null && events.first { it.id == started.first.id }.ord >= when (stop) { is Stop.Start -> stop.stage.ord; is Stop.Happens -> stop.event.ord }
-            val ink = if (passed) LocalInks.current.main else LocalInks.current.rail
+            val lights = if (isDark()) DarkStages else LightStages
+            val light = lights[stop.light % lights.size]
             when (stop) {
-                is Stop.Start -> StageCard(stop, steps, if (i == 0) Color.Transparent else ink, ink)
+                is Stop.Start -> StageCard(stop, steps, if (i == 0) null else lights[(stop.light - 1) % lights.size], light, passed, list, "etapa ${stop.stage.ord}")
                 is Stop.Happens -> Column {
-                    StopCard(stop, steps[stop.event.id].orEmpty(), ink)
-                    if (started?.first?.id == stop.event.id) Here(started.second)
+                    StopCard(stop, steps[stop.event.id].orEmpty(), light, passed, list)
+                    if (started?.first?.id == stop.event.id) Here(started.second, light, list, stop.event.id)
                 }
             }
         }
-        if (news.isNotEmpty()) item(key = "hoy") { Today(news) }
+        if (news.isNotEmpty()) item(key = "hoy") { Today(news, (if (isDark()) DarkStages else LightStages).let { it[line.stops.last().light % it.size] }, list) }
         item { Box(Modifier.height(24.dp)) }
     }
 }
 
-/** El hilo, por detrás de cada parada. Es continuo porque cada una dibuja su tramo. */
-private fun Modifier.thread(top: Color, bottom: Color = top) = drawBehind {
-    val w = 8.dp.toPx()
-    val x = 32.dp.toPx() - w / 2
-    drawRect(top, Offset(x, 0f), Size(w, size.height / 2))
-    drawRect(bottom, Offset(x, size.height / 2), Size(w, size.height / 2))
-}
-
-/** Comienzo de una etapa: qué cuenta y cuánto llevas. */
+/** Comienzo de una etapa: el haz se concentra en un núcleo grande y cambia de color. Al lado, qué cuenta y cuánto llevas. */
 @Composable
-private fun StageCard(start: Stop.Start, steps: Map<String, List<Step>>, above: Color, below: Color) {
+private fun StageCard(start: Stop.Start, steps: Map<String, List<Step>>, above: Color?, light: Color, lit: Boolean, list: LazyListState, key: Any) {
     val read = LocalServices.current.user.read
     val c = MaterialTheme.colorScheme
     val issues = start.events.flatMap { steps[it.id].orEmpty().main() }.map { it.id }.distinct()
     val done = start.events.count { e -> steps[e.id].orEmpty().main().let { m -> m.isNotEmpty() && m.all { read.containsKey(it.id) } } }
     val (from, to) = start.events.first().year to start.events.last().year
+    val dark = isDark()
+    val wake = rememberWake(list, key)
+    val gap = if (above == null) 24.dp else 56.dp
     Column(
-        Modifier.thread(above, below).padding(horizontal = 16.dp, vertical = 16.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surfaceContainer)
-            .semantics(mergeDescendants = true) {}.padding(16.dp),
+        Modifier.fillMaxWidth().drawBehind {
+            val y = gap.toPx() + 40.dp.toPx()
+            val power = if (lit) 1f else 0f
+            // La primera etapa nace de la nada; las demás recogen la luz de la anterior.
+            val seed = start.light * 5 + 2
+            val drift = drift(wake.value)
+            ray(0f, y, above ?: light.copy(alpha = 0f), light, power, seed, drift)
+            ray(y, size.height, light, light, power, seed + 1, drift)
+            pulse(y, wake.value, light, dark, seed)
+            core(y, 8.dp.toPx(), light, flare(wake.value), seed = seed, drift = drift)
+        }.padding(start = 64.dp, end = 16.dp, top = gap, bottom = 16.dp).semantics(mergeDescendants = true) {},
     ) {
-        Text(if (from == to) "$from" else "$from – $to", style = MaterialTheme.typography.titleMedium, color = c.onSurfaceVariant)
-        Text(start.stage.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
-        Text(start.stage.text, Modifier.padding(top = 8.dp, bottom = 16.dp), style = MaterialTheme.typography.bodyLarge)
-        LinearProgressIndicator(
-            progress = { issues.count { read.containsKey(it) } / issues.size.coerceAtLeast(1).toFloat() }, modifier = Modifier.fillMaxWidth().height(8.dp).clearAndSetSemantics {},
-            color = LocalInks.current.main, trackColor = c.surfaceContainerHighest, gapSize = 0.dp, drawStopIndicator = {},
-        )
-        Text(t(R.string.events_read, done, start.events.size), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+        Text(if (from == to) "$from" else "$from – $to", style = MaterialTheme.typography.titleMedium, color = light)
+        Text(start.stage.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
+        Text(start.stage.text, Modifier.padding(top = 8.dp, bottom = 8.dp), style = MaterialTheme.typography.bodyLarge)
+        val part = issues.count { read.containsKey(it) } / issues.size.coerceAtLeast(1).toFloat()
+        Box(Modifier.fillMaxWidth().height(16.dp).lightBar({ part }, light, c.outlineVariant, dark))
+        Text(t(R.string.events_read, done, start.events.size), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
     }
 }
 
-/** Un evento cuelga del hilo con sus portadas. Leído, se apaga y su parada se rellena. */
+/** Un evento cuelga del hilo con sus portadas. Pendiente, la luz de la línea se concentra en su núcleo; leído, se apaga. */
 @Composable
-private fun StopCard(stop: Stop.Happens, steps: List<Step>, ink: Color) {
+private fun StopCard(stop: Stop.Happens, steps: List<Step>, light: Color, lit: Boolean, list: LazyListState) {
     val nav = LocalNav.current
     val read = LocalServices.current.user.read
     val owned = LocalOwned.current
     val c = MaterialTheme.colorScheme
+    val dark = isDark()
     val event = stop.event
     val main = steps.main()
     val n = main.count { read.containsKey(it.id) }
     val done = main.isNotEmpty() && n == main.size
     val mine = steps.count { it.issue != null && it.issue.id in owned }
-    Column(Modifier.thread(ink).fillMaxWidth()) {
-        if (stop.heading) Text("${event.year}", Modifier.padding(start = 64.dp, top = 16.dp).semantics { heading() }, style = MaterialTheme.typography.displaySmall)
-        Box(Modifier.fillMaxWidth().clickable { nav.event(event.id) }.padding(top = 8.dp, bottom = 16.dp)) {
-            // El ramal une la parada con sus portadas.
-            Box(Modifier.padding(start = 32.dp, top = 8.dp).size(32.dp), contentAlignment = Alignment.Center) { Box(Modifier.fillMaxWidth().height(8.dp).background(if (done) LocalInks.current.main else ink)) }
-            Knot(if (done || ink == LocalInks.current.main) LocalInks.current.main else c.outline, done, Modifier.padding(start = 16.dp, top = 8.dp))
+    val wake = rememberWake(list, event.id)
+    val touch = remember { MutableInteractionSource() }
+    val held by touch.collectIsPressedAsState()
+    // Al tocarlo, el núcleo se enciende y las portadas ceden un poco.
+    val pull by animateFloatAsState(if (held) 1f else 0f, tween(if (held) 120 else 320, easing = EaseOut), label = "tirón")
+    val power = if (lit) 1f else 0f
+    val seed = event.ord
+    Column(Modifier.fillMaxWidth()) {
+        if (stop.heading) Text("${event.year}", Modifier.fillMaxWidth().drawBehind { ray(0f, size.height, light, light, power, seed + 2, drift(wake.value)) }.padding(start = 64.dp, top = 16.dp).semantics { heading() }, style = MaterialTheme.typography.displaySmall)
+        Box(
+            Modifier.fillMaxWidth().clickable(touch, LocalIndication.current) { nav.event(event.id) }
+                .drawBehind {
+                    val y = 40.dp.toPx()
+                    val drift = drift(wake.value) + pull
+                    ray(0f, y, light, light, power, seed, drift)
+                    ray(y, size.height, light, light, power, seed + 1, drift)
+                    if (done) core(y, 8.dp.toPx() * 0.5f, light, alpha = 0.6f, seed = seed)
+                    else {
+                        pulse(y, wake.value, light, dark, seed)
+                        core(y, 8.dp.toPx() * 0.65f, light, maxOf(flare(wake.value), pull), seed = seed, drift = drift)
+                    }
+                }.padding(top = 8.dp, bottom = 24.dp),
+        ) {
+            if (done) ReadKnot(light, Modifier.padding(start = 16.dp, top = 16.dp))
             Column(Modifier.padding(start = 64.dp, end = 16.dp)) {
-                Panels(poster(steps), 128.dp, Modifier.faded(done))
+                Panels(
+                    poster(steps), 128.dp,
+                    Modifier.graphicsLayer { val z = 1f - 0.025f * pull; scaleX = z; scaleY = z; transformOrigin = TransformOrigin(0f, 0.25f) }
+                        .clip(RoundedCornerShape(8.dp)).faded(done).then(if (done) Modifier else Modifier.sheen { wake.value }),
+                )
                 Text(event.title, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleLarge)
                 if (event.original != event.title) Text(event.original, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
                 Text(
@@ -269,25 +312,35 @@ private fun StopCard(stop: Stop.Happens, steps: List<Step>, ink: Color) {
     }
 }
 
-/** Parada del hilo: hueca si está pendiente y con una marca si está leída. */
+/** Parada leída: ya no queda luz, solo la marca. */
 @Composable
-private fun Knot(color: Color, done: Boolean, modifier: Modifier) {
-    val c = MaterialTheme.colorScheme
-    Box(modifier.size(32.dp).clip(CircleShape).background(c.background).padding(2.dp).border(2.dp * 2, color, CircleShape).background(if (done) color else c.background, CircleShape), contentAlignment = Alignment.Center) {
-        if (done) Icon(Icons.Default.Check, null, Modifier.size(16.dp), tint = c.background)
+private fun ReadKnot(color: Color, modifier: Modifier) = Box(modifier.size(32.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(24.dp).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
+        Icon(Icons.Default.Check, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.background)
     }
 }
 
-/** Tu sitio en la línea: hasta aquí llega la tinta. */
+/** Tu sitio en la línea: hasta aquí llega la luz. */
 @Composable
-private fun Here(step: Step) {
+private fun Here(step: Step, light: Color, list: LazyListState, key: Any) {
     val nav = LocalNav.current
-    val ink = LocalInks.current
-    val on = if (ink.main.luminance() > 0.3f) Color(0xFF15171E) else Color.White
-    Box(Modifier.thread(ink.main, ink.rail).fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.CenterStart) {
-        Box(Modifier.padding(start = 16.dp).size(32.dp).clip(CircleShape).background(ink.main).padding(8.dp).background(on, CircleShape))
+    val on = if (isDark()) Color(0xFF15171E) else Color.White
+    val wake = rememberWake(list, key)
+    Box(
+        Modifier.fillMaxWidth().drawBehind {
+            val y = size.height / 2
+            val x = ThreadX.toPx()
+            ray(0f, y, light, light, 1f, 3, drift(wake.value))
+            ray(y, size.height, light, light, 0f, 4, drift(wake.value))
+            // Onda que se abre una vez cuando llega el destello.
+            val at = ((wake.value - 0.3f) / 0.4f).coerceIn(0f, 1f)
+            if (at > 0f && at < 1f) drawCircle(light, 8.dp.toPx() + 24.dp.toPx() * at, Offset(x, y), 1f - at, Stroke(2.dp.toPx()))
+            core(y, 8.dp.toPx(), light, flare(wake.value), seed = 3, drift = drift(wake.value))
+        }.padding(bottom = 16.dp, top = 16.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
         Row(
-            Modifier.padding(start = 64.dp, end = 16.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(ink.main).clickable { nav.issue(step.issue!!.id) }.padding(16.dp),
+            Modifier.padding(start = 64.dp, end = 16.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(light).clickable { nav.issue(step.issue!!.id) }.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
@@ -301,14 +354,19 @@ private fun Here(step: Step) {
 
 /** El hilo acaba en lo que está saliendo ahora en USA; primero, las series que ya lees. */
 @Composable
-private fun Today(issues: List<Issue>) {
+private fun Today(issues: List<Issue>, light: Color, list: LazyListState) {
     val nav = LocalNav.current
-    val rail = LocalInks.current.rail
+    val dark = isDark()
+    val wake = rememberWake(list, "hoy")
     // El hilo termina en esta parada.
-    val end = Modifier.drawBehind { drawRect(rail, Offset(32.dp.toPx() - 8.dp.toPx() / 2, 0f), Size(8.dp.toPx(), 40.dp.toPx())) }
+    val end = Modifier.drawBehind {
+        val y = 48.dp.toPx()
+        ray(0f, y, light, light, 0f, 1, drift(wake.value))
+        pulse(y, wake.value, light, dark, 1)
+        core(y, 8.dp.toPx(), light, flare(wake.value), seed = 1, drift = drift(wake.value))
+    }
     Column(end.fillMaxWidth().padding(top = 16.dp)) {
         Box(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-            Knot(MaterialTheme.colorScheme.outline, false, Modifier.padding(start = 16.dp, top = 8.dp))
             Column(Modifier.padding(start = 64.dp, end = 16.dp)) {
                 Text(t(R.string.today), Modifier.semantics { heading() }, style = MaterialTheme.typography.displaySmall)
                 Text(t(R.string.today_text), style = MaterialTheme.typography.bodyLarge)
@@ -355,7 +413,14 @@ private fun Continue(event: Event, step: Step) {
     val issue = step.issue ?: return
     val tint = coverTint(LocalServices.current.covers.sources(issue).firstOrNull(), issue.seriesTitle)
     Row(
-        Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(tint).clickable { nav.issue(issue.id) }.padding(16.dp),
+        Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(tint)
+            .drawBehind {
+                // Luz detrás de la portada, del color de la portada. Se apaga antes de llegar al texto.
+                val at = Offset(72.dp.toPx(), size.height / 2)
+                val far = 160.dp.toPx()
+                drawRect(Brush.radialGradient(listOf(lerp(tint, Color.White, 0.55f), Color.Transparent), at, far * 0.72f))
+                drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.35f)), far, size.width))
+            }.clickable { nav.issue(issue.id) }.padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Cover(issue, 112.dp)
@@ -481,17 +546,25 @@ private fun StepRow(step: Step, first: Boolean, last: Boolean, showRole: Boolean
     val read = step.issue != null && LocalServices.current.user.read.containsKey(step.issue.id)
     val color = when (step.role) { Role.MAIN -> ink.main; Role.TIE -> ink.tie; else -> c.outline }
     // El hilo de lectura se entinta por donde ya has pasado.
-    val rail = if (read) color else ink.rail
+    val rail = if (read) color else c.outline
     Row(
         Modifier.fillMaxWidth().height(IntrinsicSize.Min).clickable(enabled = step.issue != null) { nav.issue(step.issue!!.id) }.padding(end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(48.dp).fillMaxHeight(), contentAlignment = Alignment.Center) {
-            Column(Modifier.fillMaxHeight()) {
-                Box(Modifier.width(2.dp).weight(1f).background(if (first) c.background else rail))
-                Box(Modifier.width(2.dp).weight(1f).background(if (last) c.background else rail))
+            Canvas(Modifier.fillMaxHeight().requiredWidth(ThreadX * 2)) {
+                val power = if (read) 1f else 0f
+                if (!first) ray(0f, center.y, rail, rail, power, step.pos)
+                if (!last) ray(center.y, size.height, rail, rail, power, step.pos + 1)
             }
-            Box(Modifier.size(if (main) 24.dp else 16.dp).clip(CircleShape).background(color).padding(2.dp).clip(CircleShape).background(if (read) color else c.background))
+            if (main) {
+                // Lo imprescindible por leer es un núcleo de luz; al marcarlo destella y queda un punto quieto.
+                val off by animateFloatAsState(if (read) 1f else 0f, tween(640, easing = LinearEasing), label = "apagado")
+                Canvas(Modifier.fillMaxHeight().requiredWidth(ThreadX * 2)) {
+                    if (off < 1f) core(center.y, 8.dp.toPx() * 0.75f, color, sin(off * PI.toFloat()), 1f - off * off, step.pos, off * 4f)
+                    if (off > 0f) drawCircle(color, 8.dp.toPx() * 0.75f, center, off)
+                }
+            } else Box(Modifier.size(16.dp).clip(CircleShape).background(color).padding(2.dp).clip(CircleShape).background(if (read) color else c.background))
         }
         Cover(step.issue, if (main) 96.dp else 56.dp, Modifier.padding(vertical = if (main) 8.dp else 8.dp), label = step.label)
         Column(Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 8.dp)) {

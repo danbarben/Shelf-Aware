@@ -23,6 +23,12 @@ El catálogo recopila trabajo de esas webs para uso personal. Antes de publicar 
 - **Etapas de la línea temporal:** `tools/etapas.tsv`. Un evento nuevo cae en la última etapa.
 - **Textos en inglés del catálogo:** `tools/en/`. Todo lo que se añada en español tiene que estar también ahí: si falta algo, el generador se detiene y dice qué.
 
+## La línea de luz
+
+`ui/Light.kt` dibuja la línea temporal: un haz de dos hebras (`ray`) que se concentra en un núcleo en cada parada (`core`). Cada etapa tiene su color (`LightStages` y `DarkStages` en `ui/Theme.kt`). Al entrar una parada en pantalla baja un pulso de luz, la parada se mece y a los cuatro segundos queda quieta. Si el móvil tiene quitadas las animaciones, aparece ya quieta.
+
+Con `FOTOGRAMAS=1`, la prueba `movimiento` guarda el movimiento fotograma a fotograma en `app/build/shots/film`.
+
 ## Idiomas, tema y accesibilidad
 
 Los textos de la interfaz están en `res/values` (inglés, para cualquier otro idioma) y `res/values-es`. El idioma y el tema siguen al móvil y se cambian en Ajustes. Para añadir un idioma: otra carpeta `values-xx`, su código en `res/xml/locales.xml` y en `Languages.TAGS`, y sus columnas en el catálogo.

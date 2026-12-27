@@ -6,6 +6,7 @@ import androidx.compose.ui.test.hasScrollAction
 import com.continuara.app.data.Scanner
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasClickAction
@@ -142,6 +143,33 @@ class ScreensTest : Screens() {
         val user = ApplicationProvider.getApplicationContext<App>().services.user
         assertEquals(2, user.theme)
         tap("Línea"); wait("Línea temporal"); list().performScrollToNode(hasText("Civil War")); shot("16b-linea-oscura")
+        for ((i, etapa) in listOf("La Edad Heroica", "La era de Krakoa", "El ascenso de Muerte").withIndex()) { list().performScrollToNode(hasText(etapa)); list().performTouchInput { swipeUp(startY = height * 0.7f, endY = height * 0.35f) }; rule.waitForIdle(); shot("16c-etapa$i") }
+    }
+
+    /** Con FOTOGRAMAS=1 guarda el movimiento de la línea; siempre comprueba que a los cinco segundos todo está quieto. */
+    @Test @Config(qualifiers = "es-w393dp-h852dp-night-xhdpi") fun movimiento() {
+        val s = ApplicationProvider.getApplicationContext<App>().services
+        rule.runOnUiThread { s.user.toggleRead("civilwar11#1") }
+        wait("Sigue por aquí"); list().performScrollToNode(hasText("Aniquilación")); shot("19-quieto")
+        rule.mainClock.autoAdvance = false
+        list().performTouchInput { swipeUp(startY = height * 0.7f, endY = height * 0.45f, durationMillis = 300) }
+        val film = System.getenv("FOTOGRAMAS") == "1"
+        repeat(if (film) 125 else 5) { i ->
+            rule.mainClock.advanceTimeBy(if (film) 40 else 1000)
+            if (film) rule.onRoot().captureRoboImage("build/shots/film/%03d.png".format(i))
+        }
+        rule.onRoot().captureRoboImage("build/shots/19b-fin.png"); rule.mainClock.advanceTimeBy(1000); rule.onRoot().captureRoboImage("build/shots/19c-fin.png")
+        assertTrue("Algo sigue moviéndose solo pasados cinco segundos", java.io.File("build/shots/19b-fin.png").readBytes().contentEquals(java.io.File("build/shots/19c-fin.png").readBytes()))
+        rule.mainClock.autoAdvance = true
+        // Marcar un cómic: su núcleo destella y se apaga.
+        tap("Civil War"); wait("Seguir por Civil War #2"); list().performScrollToNode(hasText("Civil War #3")); rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        rule.onNode(hasContentDescription("Civil War #2") and SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState)).performClick()
+        repeat(if (film) 25 else 1) { i ->
+            rule.mainClock.advanceTimeBy(40)
+            if (film) rule.onRoot().captureRoboImage("build/shots/film/%03d.png".format(125 + i))
+        }
+        rule.mainClock.autoAdvance = true; rule.waitForIdle(); assertTrue(s.user.read.containsKey("civilwar11#2")); shot("19d-marcado")
     }
 
     @Test @Config(qualifiers = "en-w393dp-h852dp-xhdpi") fun ingles() {
@@ -237,7 +265,7 @@ class ScreensFlowsTest : Screens() {
         val ym = s.updates.month(2)
         s.synopses.translator = Translator { null }
         s.catalog.add(if (real) (2 downTo 0).flatMap { Wiki(s.http).month(s.updates.month(it)) } else listOf("1", "2").map { Wiki.Entry("Midnight X-Men Vol 1 $it", "Midnight X-Men", 1, it, ym) })
-        rule.activityRule.scenario.recreate(); wait("Novedades USA"); list().performScrollToNode(hasText("Ver todas")); shot("13-novedades")
+        rule.activityRule.scenario.recreate(); wait("Novedades USA"); list().performScrollToNode(hasText("Ver todas")); list().performTouchInput { swipeUp() }; rule.waitForIdle(); shot("13-novedades")
         rule.onNodeWithText("Ver todas").performClick(); wait("Portada de"); shot("13b-novedades-todas"); back()
         tap("Buscar"); rule.onNode(hasSetTextAction()).performTextInput("midnight x-men 1"); wait("Midnight X-Men #1")
         tap("Midnight X-Men #1"); wait("De qué va"); wait("Marcar leído")

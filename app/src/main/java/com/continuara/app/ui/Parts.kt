@@ -1,5 +1,13 @@
 package com.continuara.app.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.selection.toggleable
 import com.continuara.app.R
 import com.continuara.app.t
@@ -198,17 +206,35 @@ fun ReadToggle(issue: Issue, modifier: Modifier = Modifier) {
     val haptic = LocalHapticFeedback.current
     val read = user.read.containsKey(issue.id)
     val fill by animateFloatAsState(if (read) 1f else 0f, tween(200, easing = EaseOut), label = "leído")
+    val ink = LocalInks.current.main
+    val scope = rememberCoroutineScope()
+    // Pendiente: una luz da una vuelta al anillo al aparecer. Al marcarlo, la luz sale en una onda.
+    val orbit = remember { Animatable(0f) }
+    val wave = remember { Animatable(1f) }
+    LaunchedEffect(Unit) { orbit.animateTo(1f, tween(1600, easing = EaseOut)) }
+    val comet = remember(ink) { Brush.sweepGradient(0f to Color.Transparent, 0.6f to Color.Transparent, 1f to ink, center = Offset.Zero) }
     Box(
-        modifier.size(48.dp).clip(CircleShape)
+        modifier.size(48.dp).drawBehind {
+            if (wave.value < 1f) drawCircle(ink, 8.dp.toPx() + 16.dp.toPx() * wave.value, alpha = 1f - wave.value, style = Stroke(2.dp.toPx() * (1f - wave.value) + 1f))
+        }.clip(CircleShape)
             .toggleable(read, role = SemRole.Checkbox) {
-                if (!read) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                if (!read) {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    if (moves()) scope.launch { wave.snapTo(0f); wave.animateTo(1f, tween(480, easing = EaseOut)) }
+                }
                 user.toggleRead(issue.id)
             }
             .semantics { contentDescription = issue.title; stateDescription = if (read) t(R.string.state_read) else t(R.string.state_unread) },
         contentAlignment = Alignment.Center,
     ) {
         val c = MaterialTheme.colorScheme
-        Box(Modifier.size(24.dp).border(2.dp, if (read) c.primary else c.outline, CircleShape), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.size(24.dp).border(2.dp, if (read) c.primary else c.outline, CircleShape).drawBehind {
+                if (!read && orbit.value < 1f) withTransform({ translate(size.width / 2, size.height / 2); rotate(720f * orbit.value - 90f, Offset.Zero) }) {
+                    drawCircle(comet, size.width / 2, Offset.Zero, 1f - orbit.value * orbit.value, Stroke(2.dp.toPx() * 2))
+                }
+            },
+            contentAlignment = Alignment.Center) {
             if (fill > 0f) Box(Modifier.size(24.dp).graphicsLayer { scaleX = fill; scaleY = fill }.clip(CircleShape).background(c.primary), contentAlignment = Alignment.Center) {
                 Icon(Icons.Default.Check, null, Modifier.size(16.dp), tint = c.onPrimary)
             }

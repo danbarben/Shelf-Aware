@@ -25,6 +25,10 @@ val LocalInks = staticCompositionLocalOf { LightInks }
 val LightInks = Inks(Color(0xFFC8005F), Color(0xFF00749C), Color(0xFFFFC400), Color(0xFFD3D7E0))
 val DarkInks = Inks(Color(0xFFFF6FA8), Color(0xFF4CC3EA), Color(0xFFFFD23F), Color(0xFF3A3F4D))
 
+/** Cada etapa de la línea tiene su luz: rosa, ámbar, violeta, azul, turquesa y verde. Si hay más etapas, se repiten. */
+val LightStages = listOf(0xFFC8005F, 0xFFA85400, 0xFF6B3FD0, 0xFF1F62C9, 0xFF00756B, 0xFF3B761F).map { Color(it) }
+val DarkStages = listOf(0xFFFF6FA8, 0xFFFFB05C, 0xFFB79BFF, 0xFF6FB0FF, 0xFF45D9C8, 0xFF86E070).map { Color(it) }
+
 val LightScheme = lightColorScheme(
     primary = Color(0xFF15171E), onPrimary = Color.White,
     inverseSurface = Color(0xFF15171E), inverseOnSurface = Color.White, inversePrimary = Color(0xFFFFD23F),
