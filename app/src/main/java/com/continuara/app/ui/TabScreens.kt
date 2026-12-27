@@ -1,5 +1,6 @@
 package com.continuara.app.ui
 
+import com.continuara.app.Texts
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -219,7 +220,8 @@ fun SettingsScreen(padding: PaddingValues) {
                     else -> t(R.string.update_auto)
                 },
             )
-            Note(t(R.string.update_versions), Modifier.padding(top = 8.dp))
+            val day = java.text.DateFormat.getDateInstance(java.text.DateFormat.LONG, java.util.Locale(if (Texts.english) "en" else "es")).format(java.util.Date(s.catalog.build.built * 60_000L))
+            Note(if (s.weekly.waiting) t(R.string.update_waiting) else t(R.string.update_weekly, day), Modifier.padding(top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite })
             Button({ scope.launch { u.sync() } }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), enabled = !u.busy) { Text(t(R.string.update_now)) }
             Heading(t(R.string.covers))
             Note(t(R.string.covers_info))

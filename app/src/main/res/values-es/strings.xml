@@ -69,7 +69,8 @@
     <string name="update_failed">No se ha podido actualizar. Comprueba la conexión.</string>
     <string name="update_last">Los números USA nuevos se añaden solos, una vez al día. Última vez: %1$s.</string>
     <string name="update_auto">Los números USA nuevos se añaden solos, una vez al día.</string>
-    <string name="update_versions">Los tomos españoles y los eventos nuevos llegan con cada versión de la app.</string>
+    <string name="update_weekly">Los tomos españoles y los eventos se revisan cada semana. Catálogo del %1$s.</string>
+    <string name="update_waiting">Hay un catálogo nuevo. Se estrena la próxima vez que abras la app.</string>
     <string name="update_now">Buscar novedades ahora</string>
     <string name="covers">Portadas</string>
     <string name="covers_info">Las portadas se cargan de Universo Marvel y no necesitan clave. Si falta la portada USA de un número, se ve la de una edición española con el número USA encima.</string>

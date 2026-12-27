@@ -20,6 +20,7 @@ class Updates(
     private val wiki: Wiki,
     private val spacingMs: Long = 800,
     private val now: () -> Long = System::currentTimeMillis,
+    private val weekly: CatalogUpdate? = null,
     private val changed: () -> Unit = {},
 ) {
     private val prefs = context.getSharedPreferences("updates", Context.MODE_PRIVATE)
@@ -45,6 +46,8 @@ class Updates(
     suspend fun sync() {
         if (busy) return
         busy = true; failed = false
+        // Lo semanal va aparte: si falla, los números USA entran igual, y al revés.
+        val checked = try { weekly?.check(); true } catch (_: IOException) { false }
         try {
             // Con un catálogo recién instalado se repasa todo desde 2025; después basta con los meses vivos.
             val all = fresh
@@ -57,6 +60,7 @@ class Updates(
             }
             last = now()
             prefs.edit().putLong("last", last).putString("catalog", catalog.version).apply()
+            failed = !checked
         } catch (_: IOException) { failed = true } finally { busy = false }
     }
 

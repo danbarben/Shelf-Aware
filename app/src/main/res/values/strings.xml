@@ -70,7 +70,8 @@
     <string name="update_failed">Couldn’t update. Check your connection.</string>
     <string name="update_last">New US issues are added automatically, once a day. Last time: %1$s.</string>
     <string name="update_auto">New US issues are added automatically, once a day.</string>
-    <string name="update_versions">New Spanish volumes and events arrive with each version of the app.</string>
+    <string name="update_weekly">Spanish volumes and events are checked every week. Catalogue from %1$s.</string>
+    <string name="update_waiting">There is a new catalogue. It will be used the next time you open the app.</string>
     <string name="update_now">Check for new issues now</string>
     <string name="covers">Covers</string>
     <string name="covers_info">Covers load from Universo Marvel and need no key. If an issue’s US cover is missing, you’ll see the cover of a Spanish edition with the US number on it.</string>

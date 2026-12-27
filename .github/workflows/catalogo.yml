@@ -1,0 +1,111 @@
+# Rehace el catálogo cada lunes y, si pasa todas las comprobaciones, lo publica en la versión «catalogo».
+# Las apps instaladas lo descargan de ahí. Si algo falla no se publica nada y siguen con el que tienen.
+name: Catálogo semanal
+
+on:
+  schedule:
+    - cron: '17 5 * * 1'
+    - cron: '17 5 * * 4' # solo conserva la copia de las fuentes: GitHub la borra a los siete días sin uso
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tools/**', '.github/workflows/catalogo.yml']
+
+concurrency: catalogo
+permissions: {}
+
+jobs:
+  conservar:
+    if: github.event.schedule == '17 5 * * 4'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+    steps:
+      - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: fuentes
+          key: fuentes-${{ github.run_id }}
+          restore-keys: fuentes-
+      # GitHub apaga las tareas programadas de un repositorio que pasa 60 días sin cambios.
+      - run: gh workflow enable catalogo.yml --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  catalogo:
+    if: github.event.schedule != '17 5 * * 4'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Recuperar las fuentes de la última vez
+        id: copia
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: fuentes
+          key: fuentes-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: fuentes-
+
+      # Al cambiar tools/ basta con las fuentes guardadas; así no se molesta a la web.
+      - name: Descargar lo que haya cambiado
+        id: descarga
+        if: github.event_name != 'push' || steps.copia.outputs.cache-matched-key == ''
+        run: python3 tools/fetch_sources.py fuentes
+
+      - name: Guardar las fuentes
+        if: always() && steps.descarga.outcome != 'skipped'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: fuentes
+          key: fuentes-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Construir el catálogo
+        run: |
+          cp app/src/main/assets/catalog.db anterior.db
+          python3 tools/build_catalog.py fuentes
+
+      - name: Comparar con el publicado
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release download catalogo --pattern 'catalogo-v1.json' --output publicado.json; then
+            v=$(jq -r .version publicado.json)
+            gh release download catalogo --pattern "catalogo-$v.db.gz" --output - | gunzip > anterior.db
+          fi
+          python3 tools/check_catalog.py anterior.db app/src/main/assets/catalog.db | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash # con pipefail: si la comparación falla, el paso falla
+
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Probar que la app lo entiende
+        run: ./gradlew --no-daemon :app:testDebugUnitTest --tests '*CatalogTest' --tests '*CatalogUpdateTest' --tests '*NewsTest'
+
+      - name: Publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          { read -r v; read -r built; } < app/src/main/assets/catalog.version
+          if [ -f publicado.json ] && [ "$(jq -r .version publicado.json)" = "$v" ]; then
+            echo 'Sin cambios: no se publica nada.' | tee -a "$GITHUB_STEP_SUMMARY"; exit 0
+          fi
+          gzip -9nc app/src/main/assets/catalog.db > "catalogo-$v.db.gz"
+          sha=$(sha256sum app/src/main/assets/catalog.db | cut -d' ' -f1)
+          jq -n --arg v "$v" --argjson b "$built" --arg s "$sha" '{version: $v, built: $b, sha256: $s}' > catalogo-v1.json
+          gh release view catalogo > /dev/null 2>&1 || gh release create catalogo --prerelease --target "$GITHUB_SHA" --title 'Catálogo' \
+            --notes 'Datos que la app descarga sola cada semana. No es una versión de la app.'
+          # Primero los datos y al final la ficha que los anuncia: nadie ve nunca una a medias.
+          gh release upload catalogo "catalogo-$v.db.gz" --clobber
+          gh release upload catalogo catalogo-v1.json --clobber
+          echo "Publicado el catálogo $v." | tee -a "$GITHUB_STEP_SUMMARY"
+          # Se conservan los tres últimos.
+          gh release view catalogo --json assets --jq '[.assets[] | select(.name | endswith(".db.gz"))] | sort_by(.createdAt) | reverse | .[3:][].name' |
+            while read -r old; do gh release delete-asset catalogo "$old" --yes; done

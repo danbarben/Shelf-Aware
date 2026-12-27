@@ -15,6 +15,7 @@ import coil3.disk.DiskCache
 import coil3.disk.directory
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.continuara.app.data.Catalog
+import com.continuara.app.data.CatalogUpdate
 import com.continuara.app.data.ComicVine
 import com.continuara.app.data.CoverRepo
 import com.continuara.app.data.UserStore
@@ -26,7 +27,7 @@ import java.util.concurrent.TimeUnit
 
 class Services(context: Context) {
     val http = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS)
-        .addInterceptor { it.proceed(it.request().newBuilder().header("User-Agent", "ShelfAware/1.7 (Android)").build()) }.build()
+        .addInterceptor { it.proceed(it.request().newBuilder().header("User-Agent", "ShelfAware/1.8 (Android)").build()) }.build()
     val catalog = Catalog(context)
     val user = UserStore(context)
     private val wiki = Wiki(http)
@@ -34,7 +35,8 @@ class Services(context: Context) {
     var scanner: Scanner = PlayScanner
     /** Lecturas recientes del catálogo: al volver a una pantalla, su contenido y su posición están ahí. */
     val recent = LruCache<String, Any>(60)
-    val updates = Updates(context, catalog, user, wiki) { recent.evictAll() }
+    val weekly = CatalogUpdate(catalog.store, catalog.build, http)
+    val updates = Updates(context, catalog, user, wiki, weekly = weekly) { recent.evictAll() }
     val covers = CoverRepo(catalog, user, ComicVine(http), CoroutineScope(SupervisorJob() + Dispatchers.IO))
 }
 

@@ -26,7 +26,7 @@ class ComicVine(private val http: OkHttpClient, private val base: HttpUrl = "htt
             addQueryParameter("format", "json")
             params.forEach { (k, v) -> addQueryParameter(k, v) }
         }.build()
-        val request = Request.Builder().url(url).header("User-Agent", "ShelfAware/1.7 (Android)").build()
+        val request = Request.Builder().url(url).header("User-Agent", "ShelfAware/1.8 (Android)").build()
         try {
             http.newCall(request).execute().use { r ->
                 if (r.code == 401) throw CvError(CvError.Kind.KEY, t(R.string.cv_unknown))

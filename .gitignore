@@ -15,3 +15,7 @@ firma/
 *.keystore
 *.jks
 *.mp4
+/fuentes/
+/anterior.db
+/publicado.json
+/catalogo-*

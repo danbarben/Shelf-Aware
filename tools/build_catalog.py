@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Construye app/src/main/assets/catalog.db.
 
-Uso: build_catalog.py DIR
+Uso: build_catalog.py DIR [--fichas | -v]
 DIR contiene um/ (correspondencias USA), mes/ (fechas de portada), esp/ (fichas españolas),
-idx.html (índice) descargados de fichas.universomarvel.com.
+idx.html (índice). Los descarga fetch_sources.py de fichas.universomarvel.com.
+--fichas no construye nada: escribe qué fichas españolas hacen falta.
 """
-import collections, hashlib, html, json, os, re, sqlite3, sys, unicodedata
+import collections, hashlib, html, json, os, re, sqlite3, sys, time, unicodedata
 
 W = sys.argv[1]
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -109,9 +110,6 @@ for f in sorted(os.listdir(W + '/um')):
             editions.setdefault(eid, (text(name), pub))
             links.append((iid, eid, int(st[1]) if st else 99))
 
-if '--ids' in sys.argv:
-    print('\n'.join(sorted(editions))); sys.exit()
-
 # --- fichas españolas: título, fecha y si es un tomo ---
 LINES = ['Marvel Saga TPB', 'Marvel Saga', 'Marvel Premiere', 'Marvel Omnibus', 'Marvel Now! Deluxe', 'Marvel Deluxe', 'Marvel Must-Have',
          'Marvel Integral', 'Marvel Héroes', 'Marvel Gold', 'Marvel Essentials', 'Marvel Knights', 'Marvel Limited Edition', 'Biblioteca Marvel',
@@ -155,6 +153,11 @@ def line_of(name):
         if k.startswith(key(l)): return l
     return re.sub(r'\s*(Vol\.?\s*\d+)?\s*(nº.*|#.*)?$', '', name, flags=re.I).strip(' :.') or name
 
+
+if '--fichas' in sys.argv:
+    # Los tomos y lo que no lleva número. De las grapas basta con el nombre.
+    vivos = {e for i, e, _ in links if not 0 < series[issues[i][0]][2] < 1998 or issues[i][2] >= 199800}
+    print('\n'.join(sorted(e for e in vivos if key(line_of(editions[e][0])) in BOOKLINES or not re.search(r'nº|#', editions[e][0])))); sys.exit()
 
 EDS = {}
 for eid, (name, pub) in editions.items():
@@ -318,7 +321,13 @@ c.executemany('INSERT INTO isbn VALUES(?,?)', [(x, e) for e in EDS for x in codi
 for l in open(HERE + '/tomos.tsv', encoding='utf8'):
     if l.startswith('#') or not l.strip(): continue
     eid, isbn, line, num, title, date, url, nums = l.rstrip('\n').split('\t')
-    if c.execute('SELECT 1 FROM isbn WHERE code=?', (isbn,)).fetchone(): print('ya está en la fuente:', isbn); continue
+    if (ya := c.execute('SELECT edition_id FROM isbn WHERE code=?', (isbn,)).fetchone()):
+        # Mandan los datos de la fuente, pero con el id de siempre: así sigue en la colección de quien ya lo tenga.
+        print('ya está en la fuente, se puede quitar de tomos.tsv:', isbn)
+        if ya[0] != eid:
+            c.execute('UPDATE edition SET id=? WHERE id=?', (eid, ya[0]))
+            for t in ('issue_edition', 'isbn'): c.execute(f'UPDATE {t} SET edition_id=? WHERE edition_id=?', (eid, ya[0]))
+        continue
     sid, a, b = re.match(r'(.+):(\d+)-(\d+)$', nums).groups()
     inside = [f'{sid}#{n}' for n in range(int(a), int(b) + 1)]
     if any(i not in issues for i in inside): sys.exit(f'tomos.tsv: números desconocidos en {eid}')
@@ -357,7 +366,7 @@ if set(SIN_EN) != set(SIN): sys.exit(f'en/sinopsis.txt no casa con sinopsis.tsv:
 c.executemany('INSERT INTO synopsis VALUES(?,?,?)', [(i, t, SIN_EN[i]) for i, t in SIN.items()])
 c.executescript('CREATE INDEX i1 ON issue(series_id); CREATE INDEX i2 ON issue_edition(edition_id); CREATE INDEX i3 ON event_item(issue_id); CREATE INDEX i4 ON issue(number);')
 c.commit(); c.execute('VACUUM'); c.close()
-open(ASSETS + '/catalog.version', 'w').write(hashlib.sha1(open(db, 'rb').read()).hexdigest()[:12])
+open(ASSETS + '/catalog.version', 'w').write(hashlib.sha1(open(db, 'rb').read()).hexdigest()[:12] + f'\n{int(time.time() // 60)}\n')
 print(len(series), 'series', len(issues), 'números', sum(1 for i in issues.values() if i[2]), 'con fecha', len(EDS), 'ediciones', sum(e[4] for e in EDS.values()), 'tomos', len(ITEMS), 'pasos', sum(1 for i in ITEMS if i[2]), 'enlazados', os.path.getsize(db) // 1024, 'KB')
 if '-v' in sys.argv:
     for u in unmatched: print(*u, sep=' | ')

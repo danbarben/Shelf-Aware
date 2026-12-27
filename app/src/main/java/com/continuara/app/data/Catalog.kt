@@ -7,24 +7,19 @@ import kotlin.math.abs
 import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
-import java.io.File
 import java.text.Normalizer
 
-/** Catálogo que viaja dentro de la app y funciona sin conexión. Solo [add] lo amplía, con los números USA nuevos. */
+/** Catálogo guardado en el móvil, que funciona sin conexión: el de la app o el semanal ([CatalogUpdate]). Solo [add] lo amplía, con los números USA nuevos. */
 class Catalog(context: Context) {
+    val store = CatalogStore(context)
+    /** Identifica el catálogo en uso. */
+    val build: CatalogStore.Build
+    val version get() = build.version
     private val db: SQLiteDatabase
-    /** Identifica el catálogo instalado. */
-    val version: String
 
     init {
-        version = context.assets.open("catalog.version").bufferedReader().use { it.readText().trim() }
-        val file = File(context.noBackupFilesDir, "catalog-$version.db")
-        if (!file.exists()) {
-            context.noBackupFilesDir.listFiles { f -> f.name.startsWith("catalog-") }?.forEach { it.delete() }
-            val tmp = File(context.noBackupFilesDir, "tmp-catalog")
-            context.assets.open("catalog.db").use { i -> tmp.outputStream().use { i.copyTo(it) } }
-            check(tmp.renameTo(file)) { "No se pudo preparar el catálogo" }
-        }
+        val (build, file) = store.open()
+        this.build = build
         db = SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.NO_LOCALIZED_COLLATORS)
         db.execSQL("CREATE TABLE IF NOT EXISTS wiki(issue_id TEXT PRIMARY KEY, page TEXT, added INT)")
     }
