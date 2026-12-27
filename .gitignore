@@ -1,0 +1,16 @@
+build/
+.gradle/
+local.properties
+*.apk
+.kotlin/
+*.zip
+*.aab
+*.png
+__pycache__/
+.idea/
+*.iml
+.env*
+# La clave de firma no se publica nunca.
+firma/
+*.keystore
+*.jks

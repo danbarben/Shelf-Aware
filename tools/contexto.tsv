@@ -1,0 +1,62 @@
+# Qué conviene leer antes de cada evento: evento, S (necesario) o R (recomendable), evento o número USA, motivo
+dinastia-m	S	desunidos	La crisis de la Bruja Escarlata empieza ahí.
+civil-war	R	desunidos	De ahí sale el equipo de Nuevos Vengadores que se divide en la guerra.
+civil-war	R	dinastia-m	Explica la situación de los mutantes durante la guerra.
+world-war-hulk	S	hulk1012#92	Planeta Hulk: el destierro de Hulk y el motivo de su venganza.
+world-war-hulk	R	civil-war	Explica por qué los héroes están divididos cuando Hulk vuelve.
+conquista	S	aniquilacion	Es su continuación directa, con Nova y Star-Lord.
+invasion-secreta	S	civil-war	Deja a los héroes en dos bandos que no se fían entre sí.
+invasion-secreta	R	desunidos	Aquí arranca la etapa de Bendis, que desemboca en la invasión.
+guerra-reyes	S	conquista	Deja el imperio Kree como lo encuentran los Inhumanos.
+guerra-reyes	R	invasion-secreta	Da a los Inhumanos su motivo para salir de la Tierra.
+asedio	S	invasion-secreta	Explica por qué Norman Osborn está al mando.
+asedio	S	civil-war	De ahí viene la ruptura entre Iron Man y el Capitán América.
+asedio	R	desunidos	Es el principio de la historia que Asedio cierra.
+asedio	R	darkav1001#1	Presenta a los Vengadores Oscuros de Osborn.
+shadowland	R	ddevil1001#500	Cuenta cómo llega Daredevil a dirigir La Mano.
+miedo-encarnado	R	asedio	Explica en qué estado han quedado Asgard y Thor.
+vvx	S	dinastia-m	Explica por qué quedan tan pocos mutantes y qué hizo la Bruja Escarlata.
+vvx	R	xmmessicompx#	Presenta a Hope, la mutante a la que todos buscan.
+vvx	R	xmenschism11#1	Separa a Cíclope y a Lobezno en dos bandos.
+infinito	S	avengers101#1	Aquí empieza la etapa de Hickman con el equipo grande.
+infinito	S	navg1001#1	Los Illuminati descubren las incursiones: la otra mitad de la historia.
+infinito	R	vvx	De ahí viene el choque entre Wakanda y Namor.
+axis	R	unav101#1	Aquí empieza la historia de Cráneo Rojo que AXIS remata.
+axis	R	vvx	Explica por qué Vengadores y mutantes comparten equipo.
+spiderverso	R	supsp1001#1	Explica quién es el Spiderman Superior.
+secret-wars	S	navg1001#1	Las incursiones que acaban con el multiverso empiezan aquí.
+secret-wars	S	avengers101#1	La otra serie de Hickman que lleva hasta el final.
+secret-wars	S	infinito	Es el paso intermedio de la misma historia.
+civil-war-2	R	secret-wars	Deja el Universo Marvel tal como está al empezar.
+civil-war-2	R	civil-war	Recupera la idea del enfrentamiento original.
+conspiracion-clon	R	spiderverso	Kaine y Spider-Gwen vienen de esa historia.
+ivx	S	deathx11#1	Cuenta el choque que provoca la guerra.
+ivx	R	infinito	De ahí sale la nube terrígena.
+imperio-secreto	S	srcapta101#1	Aquí empieza la historia del Capitán América leal a Hydra.
+imperio-secreto	R	avstdffwph#	Explica qué le pasó a Steve Rogers.
+imperio-secreto	R	civil-war-2	Deja a los héroes divididos y sin líderes.
+guerras-infinito	S	infinitycd11#1	Prepara el reparto de las Gemas del Infinito.
+guerra-reinos	S	tmthor401#1	La guerra de Malekith crece en esta serie.
+guerra-reinos	R	thor301#1	La etapa de Thor justo anterior a la batalla.
+guerra-reinos	R	pecado-original	De ahí viene que Thor perdiera su martillo.
+dinastia-x	R	dinastia-m	Recuerda la herida que Krakoa quiere cerrar.
+matanza-absoluta	S	venom401#1	Aquí empieza la etapa de Donny Cates, con Knull y los simbiontes.
+imperio	R	invasion-secreta	Cuenta qué fue de los Skrulls.
+x-espadas	S	dinastia-x	Funda Krakoa y sus reglas. Sin esto no se entiende.
+x-espadas	R	xm4001#1	Presenta Arakko y a la familia de Apocalipsis.
+rey-negro	S	venom401#1	Presenta a Knull y su amenaza.
+rey-negro	S	matanza-absoluta	Es el paso anterior de la misma historia.
+reinado-diablo	S	ddevil601#1	El duelo entre Daredevil y el alcalde Fisk se cuece aquí.
+dia-juicio	S	eternals301#1	Explica quiénes son los Eternos y por qué atacan.
+dia-juicio	S	dinastia-x	Explica Krakoa y la nueva vida de los mutantes.
+dia-juicio	R	immxmen101#1	La política de Krakoa justo antes de la guerra.
+dark-web	R	as6001#1	La etapa de Spiderman en la que ocurre.
+dark-web	R	conspiracion-clon	Es la gran historia anterior de Ben Reilly.
+pecados-siniestro	S	immxmen101#1	Aquí prepara Siniestro su plan.
+pecados-siniestro	S	dinastia-x	Funda Krakoa y explica el papel de Siniestro.
+pecados-siniestro	R	dia-juicio	Es lo que acaba de ocurrir en Krakoa.
+guerra-bandas	R	as6001#1	La etapa de Spiderman en la que ocurre.
+guerra-bandas	R	reinado-diablo	Explica cómo queda la ciudad después de Fisk.
+venom-war	S	venom501#1	La etapa de Eddie y Dylan que lleva a la guerra.
+venom-war	R	rey-negro	Cambia lo que Eddie es para los simbiontes.
+doom	S	blood-hunt	Explica cómo llega Muerte a ser Hechicero Supremo.

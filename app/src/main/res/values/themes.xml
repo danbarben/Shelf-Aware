@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.Continuara" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/background</item>
+    </style>
+    <color name="icon_bg">#15171E</color>
+    <color name="background">#F5F6F9</color>
+</resources>

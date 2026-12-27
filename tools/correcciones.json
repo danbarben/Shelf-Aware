@@ -1,0 +1,102 @@
+{
+ "*": {
+  "alias": {
+   "Iredeemable Ant Man": "Irredeemable Ant-Man",
+   "Winter Solider: Winter Kills": "Winter Soldier: Winter Kills",
+   "Drax the Destroyer: Earthfall": "Drax the Destroyer",
+   "The Accused": "Civil War II: The Accused",
+   "The Fallen": "Civil War II: The Fallen",
+   "Rocket Racoon and Groot": "Rocket Raccoon and Groot",
+   "E for Extinction": "E is for Extinction",
+   "Loki: Agent of Axis": "Loki: Agent of Asgard",
+   "Spider-Man & The League of Realms": "War of the Realms: Spider-Man & the League of Realms",
+   "Infinity Wars: Iron Hammer": "Infinity Warps: Iron Hammer",
+   "Infinity Wars: Weapon Hex": "Infinity Warps: Weapon Hex",
+   "Infinity Wars: Arachknight": "Infinity Warps: Arachknight",
+   "Infinity Wars: Ghost Panther": "Infinity Warps: Ghost Panther",
+   "Infinity Wars: Soldier Supreme": "Infinity Warps: Soldier Supreme",
+   "Avengers vs. X-Men: Infinite": "Avengers vs. X-Men Infinite Comics",
+   "Unbeatable Squirrel Girl": "The Unbeatable Squirrel Girl",
+   "Free Comic Book Day 2015 (Secret Wars)": "Free Comic Book Day: Secret Wars",
+   "King In Black: Wiccan and Hulking": "King in Black: Wiccan and Hulkling"
+  }
+ },
+ "desunidos": {
+  "alias": {
+   "Thor": "The Mighty Thor",
+   "Iron Man": "The Invincible Iron Man"
+  }
+ },
+ "dinastia-m": {
+  "alias": {
+   "New X-Men": "New X-Men: Academy-X"
+  }
+ },
+ "world-war-hulk": {
+  "alias": {
+   "Iron Man": "Iron Man: Director of SHIELD"
+  }
+ },
+ "invasion-secreta": {
+  "alias": {
+   "Iron Man: Director of S.H.I.E.L.D.": "Iron Man: Director of SHIELD"
+  }
+ },
+ "asedio": {
+  "alias": {
+   "Thor": "The Mighty Thor"
+  }
+ },
+ "infinito": {
+  "principal": {
+   "avengers": [
+    14,
+    23
+   ],
+   "avengers new": [
+    7,
+    12
+   ]
+  }
+ },
+ "spider-island": {
+  "principal": {
+   "amazing spiderman": [
+    667,
+    672
+   ]
+  }
+ },
+ "spiderverso": {
+  "principal": {
+   "amazing spiderman": [
+    9,
+    14
+   ]
+  }
+ },
+ "matanza-absoluta": {
+  "principal": {
+   "venom": [
+    17,
+    20
+   ]
+  }
+ },
+ "guerra-bandas": {
+  "principal": {
+   "amazing spiderman": [
+    39,
+    44
+   ]
+  }
+ },
+ "dark-web": {
+  "principal": {
+   "amazing spiderman": [
+    14,
+    18
+   ]
+  }
+ }
+}

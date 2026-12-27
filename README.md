@@ -1,1 +1,56 @@
-# Shelf-Aware
+# Shelf Aware
+
+App Android para situar cada cómic Marvel: a qué evento y serie pertenece, qué leer antes y después, y en qué tomos españoles está recopilado.
+
+## Compilar
+
+Hace falta JDK 17 o posterior y el SDK de Android 35.
+
+    ./gradlew :app:assembleRelease
+
+Pruebas: `./gradlew :app:testDebugUnitTest`. Con `-Proborazzi.test.record=true` guarda capturas en `app/build/shots`.
+
+## Datos
+
+`app/src/main/assets/catalog.db` se genera con `tools/build_catalog.py`:
+
+- **Equivalencias USA-España y fechas:** fichas.universomarvel.com.
+- **Órdenes de lectura:** comicbooktreasury.com, en `tools/eventos/*.txt`. Los títulos y resúmenes están en `tools/eventos.json`, y las correcciones a mano, en `tools/correcciones.json`.
+- **Portadas:** la app las carga de fichas.universomarvel.com. Si no hay portada USA, usa la de una edición española o, con una clave, la de Comic Vine. No se incluyen en el proyecto.
+
+El catálogo recopila trabajo de esas webs para uso personal. Antes de publicar la app o este repositorio, pide permiso a Universo Marvel y a Comic Book Treasury. Comic Vine no permite el uso comercial de su API.
+
+- **Etapas de la línea temporal:** `tools/etapas.tsv`. Un evento nuevo cae en la última etapa.
+- **Textos en inglés del catálogo:** `tools/en/`. Todo lo que se añada en español tiene que estar también ahí: si falta algo, el generador se detiene y dice qué.
+
+## Idiomas, tema y accesibilidad
+
+Los textos de la interfaz están en `res/values` (inglés, para cualquier otro idioma) y `res/values-es`. El idioma y el tema siguen al móvil y se cambian en Ajustes. Para añadir un idioma: otra carpeta `values-xx`, su código en `res/xml/locales.xml` y en `Languages.TAGS`, y sus columnas en el catálogo.
+
+Las pruebas comprueban que los idiomas tengan los mismos textos, el contraste AA (4,5:1 en texto y 3:1 en controles) en los dos temas, y que todo lo que se pulsa mida 48 dp y tenga nombre. También recorren las pantallas principales con la letra al doble.
+
+El nombre visible es Shelf Aware, pero el identificador sigue siendo `com.continuara.app`: si cambia, Android la trata como otra app y se pierden los datos.
+
+## Firma
+
+`firma/debug.keystore` firma la app. Consérvala: con otra clave, Android obliga a desinstalar la versión anterior y se pierden los leídos y la colección. No está en este repositorio: se guarda aparte y hay que copiarla en esa ruta. Sin ella el proyecto compila igual, pero con otra firma.
+
+## Escáner
+
+El lector de códigos es el de Google Play, así que la app no pide permiso de cámara. Los códigos de barras salen de las fichas de Universo Marvel (tabla `isbn`); los que faltan se asocian a mano desde la app y se guardan en el móvil.
+
+## Diseño
+
+Las portadas mandan. Cada ficha toma el color de su portada, y los eventos se presentan como viñetas en diagonal. El color tiene significado: magenta, imprescindible o leído; cian, opcional; amarillo, está en tu colección.
+
+## Sinopsis y novedades (1.4)
+
+- **Sinopsis**: `tools/sinopsis.tsv` trae las de los números imprescindibles, redactadas para la app y sin destripes. El resto se buscan al abrir el número (`SynopsisRepo`): ficha de Universo Marvel, presentación de la editorial o argumento de Marvel Database (CC BY-SA), y se guardan en el móvil. Lo que llega en inglés se traduce en el propio móvil con ML Kit; el modelo se descarga una vez, con wifi.
+- **Novedades USA**: `Updates` pregunta una vez al día a la API de Marvel Database por los meses de portada cercanos y añade los números nuevos al catálogo (`Catalog.add`). Los que continúan una serie conocida entran en ella. Los tomos españoles y los eventos solo cambian con una versión nueva de la app.
+- **Leído**: `ReadFrame` apaga la portada y dibuja un marco de 2 dp separado 2 dp.
+
+## Contexto y colección (1.5)
+
+- **Contexto**: `tools/contexto.tsv` dice qué conviene leer antes de cada evento (necesario o recomendable) y por qué. `Catalog.reading` lo aplica a un número, un tomo o un evento; fuera de los eventos usa aquellos por los que pasa la misma serie.
+- **Tomos a mano**: `tools/tomos.tsv` añade los que la fuente principal aún no recoge.
+- **Mi colección**: búsqueda y filtros por colección y progreso, siempre a la vista; orden por colección o por cronología USA.
