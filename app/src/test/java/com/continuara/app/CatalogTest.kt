@@ -28,6 +28,14 @@ class CatalogTest {
         assertTrue(main.all { it.issue!!.id in numbers })
     }
 
+    @Test fun `los tomos de material clasico y los omnibus tienen su codigo`() {
+        for ((code, id) in listOf("9791370133634" to "messp138", "9791370420291" to "momni4fjhp11")) assertEquals(id, catalog.editionsByCode(code).single().id)
+        val hickman = catalog.contents("momni4fjhp11").map { it.title }
+        assertEquals(30, hickman.size); assertTrue(hickman.containsAll(listOf("Fantastic Four #570", "Fantastic Four #588", "FF #5")))
+        assertTrue(catalog.search("omnibus 4 fantasticos hickman").editions.any { it.id == "momni4fjhp11" })
+        assertTrue(catalog.editionsByCode("9788410513846").single().title == "Civil War")
+    }
+
     @Test fun `el contexto dice que leer antes y despues`() {
         fun before(r: com.continuara.app.data.Reading, must: Boolean) = r.before.filter { it.must == must }.map { it.key }
         val asedio = catalog.reading(listOf(find("siege 1")))

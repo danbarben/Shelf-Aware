@@ -233,6 +233,8 @@ class ScreensFlowsTest : Screens() {
         rule.onNode(hasSetTextAction()).performTextInput("marvel saga 27"); wait("Marvel Saga nº 27"); shot("12-codigo")
         tap("Marvel Saga nº 27"); wait("El Asombroso Spiderman nº 11: Civil War"); wait("En tu colección, con sus 8 cómics.")
         back(); wait("Sigue por aquí")
+        // Una etiqueta con otro código no se rechaza: también se aprende.
+        scanWith("8432715000006"); wait("no es un ISBN"); back(); wait("Sigue por aquí")
         scanWith("9780306406157"); wait("El Asombroso Spiderman nº 11: Civil War"); wait("Ya lo tenías")
     }
 

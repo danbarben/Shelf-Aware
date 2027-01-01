@@ -60,6 +60,7 @@
     <string name="scan_code">Escanear el código de un tomo</string>
     <string name="which_volume">¿Qué tomo es?</string>
     <string name="code_unknown">El código %1$s no está en el catálogo. Busca el tomo y elígelo: la próxima vez lo reconocerá.</string>
+    <string name="code_other">El código %1$s no es un ISBN. Si el tomo lleva otro que empieza por 97, escanea ese. Si no, busca el tomo y elígelo: la próxima vez lo reconocerá.</string>
     <string name="code_shared">Varios tomos comparten el código %1$s. Elige el tuyo.</string>
     <string name="title_or_number">Título o colección y número</string>
     <string name="nothing">Nada con «%1$s». Prueba con menos palabras.</string>
@@ -163,7 +164,7 @@
     <string name="saved_n">%1$s de %2$s</string>
     <string name="already_owned">Ya lo tenías en tu colección.</string>
     <string name="scan_another">Escanear otro</string>
-    <string name="bad_code">Ese código no es de un libro o cómic. Usa el de barras que empieza por 97.</string>
+    <string name="bad_code">No se ha leído bien el código. Prueba otra vez o escribe el ISBN en Buscar.</string>
     <string name="scan_failed">No se puede abrir el escáner. Escribe el ISBN en Buscar: son las cifras bajo el código de barras.</string>
     <string name="tab_line">Línea</string>
     <string name="tab_collection">Colección</string>

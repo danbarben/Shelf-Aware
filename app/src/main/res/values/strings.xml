@@ -61,6 +61,7 @@
     <string name="scan_code">Scan a volume’s barcode</string>
     <string name="which_volume">Which volume is it?</string>
     <string name="code_unknown">Code %1$s isn’t in the catalogue. Find the volume and choose it: next time it will be recognised.</string>
+    <string name="code_other">Code %1$s isn’t an ISBN. If the volume has another one that starts with 97, scan that. If not, find the volume and choose it: next time it will be recognised.</string>
     <string name="code_shared">Several volumes share the code %1$s. Choose yours.</string>
     <string name="title_or_number">Title, or collection and number</string>
     <string name="nothing">Nothing for “%1$s”. Try fewer words.</string>
@@ -164,7 +165,7 @@
     <string name="saved_n">%1$s of %2$s</string>
     <string name="already_owned">It was already in your collection.</string>
     <string name="scan_another">Scan another</string>
-    <string name="bad_code">That code isn’t from a book or comic. Use the barcode that starts with 97.</string>
+    <string name="bad_code">The code wasn’t read properly. Try again or type the ISBN in Search.</string>
     <string name="scan_failed">The scanner can’t open. Type the ISBN in Search: it’s the digits under the barcode.</string>
     <string name="tab_line">Timeline</string>
     <string name="tab_collection">Collection</string>

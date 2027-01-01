@@ -155,9 +155,18 @@ def line_of(name):
 
 
 if '--fichas' in sys.argv:
-    # Los tomos y lo que no lleva número. De las grapas basta con el nombre.
-    vivos = {e for i, e, _ in links if not 0 < series[issues[i][0]][2] < 1998 or issues[i][2] >= 199800}
-    print('\n'.join(sorted(e for e in vivos if key(line_of(editions[e][0])) in BOOKLINES or not re.search(r'nº|#', editions[e][0])))); sys.exit()
+    # Todos los tomos, sean de la época que sean, y lo que no lleva número. De las demás colecciones se miran
+    # el primer número, el central y el último: si la mayoría son tomos, hacen falta todos; si no, basta con el nombre.
+    faltan, otras = set(), collections.defaultdict(list)
+    for eid, (name, _) in editions.items():
+        m = re.search(r'(?:nº|#)\s*(\d*)', name)
+        if not m or key(line_of(name)) in BOOKLINES: faltan.add(eid)
+        else: otras[key(line_of(name))].append((int(m[1] or 0), eid))
+    for suyos in otras.values():
+        suyos.sort()
+        muestra = {suyos[i][1] for i in (0, len(suyos) // 2, -1)}
+        faltan |= {e for _, e in suyos} if sum(bool(ficha(e)[2]) for e in muestra) * 2 > len(muestra) else muestra
+    print('\n'.join(sorted(faltan))); sys.exit()
 
 EDS = {}
 for eid, (name, pub) in editions.items():
@@ -328,11 +337,13 @@ for l in open(HERE + '/tomos.tsv', encoding='utf8'):
             c.execute('UPDATE edition SET id=? WHERE id=?', (eid, ya[0]))
             for t in ('issue_edition', 'isbn'): c.execute(f'UPDATE {t} SET edition_id=? WHERE edition_id=?', (eid, ya[0]))
         continue
-    sid, a, b = re.match(r'(.+):(\d+)-(\d+)$', nums).groups()
-    inside = [f'{sid}#{n}' for n in range(int(a), int(b) + 1)]
+    inside = []
+    for tramo in nums.split(','):
+        sid, a, b = re.match(r'(.+?):(?:(\d+)-(\d+))?$', tramo).groups()
+        inside += [f'{sid}#{n}' for n in range(int(a), int(b) + 1)] if a else [f'{sid}#']
     if any(i not in issues for i in inside): sys.exit(f'tomos.tsv: números desconocidos en {eid}')
     mes, y = date.split()
-    c.execute('INSERT INTO edition VALUES(?,?,?,?,?,?,?,?,?,?,?,?)', (eid, f'{line} nº {num}', title, line, 1, 'Panini', date, url, num, key(f'{line} {num} {title} Panini'), int(y) * 100000 + (MESES.index(mes) + 1) * 1000 + int(num), cover(inside[0])))
+    c.execute('INSERT INTO edition VALUES(?,?,?,?,?,?,?,?,?,?,?,?)', (eid, f'{line} nº {num}', title, line_of(line), 1, 'Panini', date, url, num, key(f'{line} {num} {title} Panini'), int(y) * 100000 + (MESES.index(mes) + 1) * 1000 + int(num), cover(inside[0])))
     c.executemany('INSERT INTO issue_edition VALUES(?,?,?)', [(i, eid, 1) for i in inside])
     c.execute('INSERT INTO isbn VALUES(?,?)', (isbn, eid))
 ids = [e[0] for e in EV]

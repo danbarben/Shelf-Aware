@@ -1,4 +1,5 @@
-# Tomos que la fuente principal aún no recoge: id, ISBN, colección, nº, título, fecha, ficha, números USA (serie:desde-hasta)
+# Tomos que la fuente principal aún no recoge: id, ISBN, colección, nº, título, fecha, ficha, números USA (serie:desde-hasta, separados por comas; «serie:» si es un número único)
 svejh001	9791370580797	Los Vengadores de Jonathan Hickman	1		noviembre 2026	https://www.panini.es/shp_esp_es/los-vengadores-de-jonathan-hickman-1-de-18-svejh001-es01.html	avengers101:1-6
 svejh002	9791370580803	Los Vengadores de Jonathan Hickman	2		noviembre 2026	https://www.panini.es/shp_esp_es/los-vengadores-de-jonathan-hickman-2-de-18-svejh002-es01.html	navg1001:1-6
 svejh003	9791370581688	Los Vengadores de Jonathan Hickman	3		diciembre 2026	https://www.panini.es/shp_esp_es/los-vengadores-de-jonathan-hickman-3-de-18-svejh003-es01.html	avengers101:7-11
+momni4fjhp11	9791370420291	Marvel Omnibus: Los 4 Fantásticos de Jonathan Hickman	1		octubre 2026	https://www.normacomics.com/los-4-fantasticos-de-jonathan-hickman-01-marvel-omnibus.html	drff11:1-5,ff001:570-588,f-f101:1-5,drcabal:

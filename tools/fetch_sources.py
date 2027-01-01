@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Descarga de fichas.universomarvel.com lo que necesita build_catalog.py, y solo lo que haya cambiado.
 
-Uso: fetch_sources.py DIR
+Uso: fetch_sources.py DIR [--solo-faltan]
 
 Cada página guardada lleva como fecha la que dio el servidor, y con ella se pregunta «¿ha cambiado desde entonces?».
 Cada semana se revisa lo que está vivo (series y tomos recientes, meses cercanos) y una parte del resto, por turnos.
+Con --solo-faltan no se revisa nada: solo se baja lo que aún no está.
 """
 import concurrent.futures as cf, datetime, email.utils, html, os, re, subprocess, sys, threading, time, urllib.error, urllib.request, zlib
 
@@ -55,7 +56,9 @@ def batch(name, folder, pages):
 
 def due(path, turns, live=False):
     """Si toca revisarla: si falta, si está viva, si cambió hace poco o si es su turno."""
-    if live or not os.path.exists(path) or time.time() - os.path.getmtime(path) < 90 * 86400: return True
+    if not os.path.exists(path): return True
+    if '--solo-faltan' in sys.argv: return False
+    if live or time.time() - os.path.getmtime(path) < 90 * 86400: return True
     return zlib.crc32(os.path.basename(path).encode()) % turns == WEEK % turns
 
 
@@ -79,5 +82,10 @@ months = [(y, m) for y in range(1998, TODAY.year + 2) for m in range(1, 13)]
 near = lambda y, m: -6 <= (y - TODAY.year) * 12 + m - TODAY.month
 batch('meses', 'mes', [(f'fechas/{y}_{MESES[m - 1]}.html', f'{y}_{MESES[m - 1]}.html') for y, m in months if due(f'{W}/mes/{y}_{MESES[m - 1]}.html', 13, near(y, m))])
 
-ids = subprocess.run([sys.executable, HERE + '/build_catalog.py', W, '--fichas'], check=True, capture_output=True, text=True).stdout.split()
-batch('fichas', 'esp', [(f'esp/{i}.html', f'{i}.html') for i in ids if due(f'{W}/esp/{i}.html', 13)])
+# Cada vuelta puede descubrir colecciones de tomos que hay que bajar enteras.
+seen = set()
+for turn in range(3):
+    ids = set(subprocess.run([sys.executable, HERE + '/build_catalog.py', W, '--fichas'], check=True, capture_output=True, text=True).stdout.split()) - seen
+    if not ids: break
+    batch('fichas', 'esp', [(f'esp/{i}.html', f'{i}.html') for i in sorted(ids) if due(f'{W}/esp/{i}.html', 13)])
+    seen |= ids

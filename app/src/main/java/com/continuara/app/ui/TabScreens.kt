@@ -152,8 +152,9 @@ fun CodeScreen(code: String, choose: (Edition) -> Unit) {
         if (known == null) return@Detail
         Column(m.fillMaxSize().imePadding()) {
             Note(
-                if (known.isEmpty()) t(R.string.code_unknown, code)
-                else t(R.string.code_shared, code),
+                if (known.isNotEmpty()) t(R.string.code_shared, code)
+                else if (code.startsWith("97")) t(R.string.code_unknown, code)
+                else t(R.string.code_other, code),
             )
             OutlinedTextField(
                 text, { text = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), singleLine = true,

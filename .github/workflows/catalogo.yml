@@ -44,21 +44,18 @@ jobs:
           persist-credentials: false
 
       - name: Recuperar las fuentes de la última vez
-        id: copia
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: fuentes
           key: fuentes-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: fuentes-
 
-      # Al cambiar tools/ basta con las fuentes guardadas; así no se molesta a la web.
+      # Al cambiar tools/ basta con las fuentes guardadas y lo que falte; así no se molesta a la web.
       - name: Descargar lo que haya cambiado
-        id: descarga
-        if: github.event_name != 'push' || steps.copia.outputs.cache-matched-key == ''
-        run: python3 tools/fetch_sources.py fuentes
+        run: python3 tools/fetch_sources.py fuentes ${{ github.event_name == 'push' && '--solo-faltan' || '' }}
 
       - name: Guardar las fuentes
-        if: always() && steps.descarga.outcome != 'skipped'
+        if: always()
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: fuentes

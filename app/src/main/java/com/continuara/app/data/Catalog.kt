@@ -268,12 +268,12 @@ class Catalog(context: Context) {
         private const val STEP = "SELECT x.event_id,x.pos,x.role,x.label,$COLS FROM event_item x " +
             "LEFT JOIN issue i ON i.id=x.issue_id LEFT JOIN series s ON s.id=i.series_id"
 
-        /** ISBN o código de barras escrito de cualquier forma, como 13 cifras; nulo si no lo es. */
+        /** ISBN o código de barras escrito de cualquier forma, como 13 cifras; nulo si no lo es. Algunos tomos llevan otro, que no empieza por 97. */
         fun barcode(text: String): String? {
             val t = text.uppercase().removePrefix("ISBN").filter { it != '-' && !it.isWhitespace() && it != ':' }
             fun check(d: String) = (10 - d.mapIndexed { i, c -> (c - '0') * if (i % 2 == 0) 1 else 3 }.sum() % 10) % 10
             return when {
-                Regex("97[789]\\d{10}").matches(t) -> t.takeIf { check(t.take(12)) == t.last() - '0' }
+                Regex("\\d{13}").matches(t) -> t.takeIf { check(t.take(12)) == t.last() - '0' }
                 Regex("\\d{9}[\\dX]").matches(t) -> {
                     val sum = t.mapIndexed { i, c -> (10 - i) * if (c == 'X') 10 else c - '0' }.sum()
                     if (sum % 11 == 0) "978${t.take(9)}".let { it + check(it) } else null
