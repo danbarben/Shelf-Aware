@@ -63,15 +63,16 @@ def titles(title):
 
 
 def expected(series, number):
-    """(primer año, último año) en que pudo salir, o nulo si no hay de dónde deducirlo."""
+    """Entre qué fechas (en años) pudo salir, o nulo si no hay de dónde deducirlo."""
     year, dated = series['year'], series['dated']
     n = float(number) if re.fullmatch(r'\d+(\.\d+)?', number) else 1
+    slow = 1.5 if 'Annual' in series['title'] else 1 / 6  # años por número, como mucho
     if dated:
-        # Por el número con fecha más cercano: entre 6 y 24 números al año.
+        # Por el número con fecha más cercano.
         m, ym = min(dated, key=lambda d: abs(d[0] - n))
-        y, gap = ym // 100, n - m
-        return (y + gap / 24 - 1, y + gap / 6 + 1) if gap >= 0 else (y + gap / 6 - 1, y + gap / 24 + 1)
-    return (year - 1, year + 2 + n / 9) if year > 0 else None
+        y, gap = ym // 100 + ym % 100 / 12, n - m
+        return (y + gap / 24 - .5, y + gap * slow + .8) if gap >= 0 else (y + gap * slow - .8, y + gap / 24 + .5)
+    return (year - 1, year + 3 + n * max(slow, 1 / 9)) if year > 0 else None
 
 
 def fits(f, series, number, ym):
@@ -80,7 +81,7 @@ def fits(f, series, number, ym):
     y, m = int(f['Year']), MONTHS.index(f['Month']) + 1 if f.get('Month') in MONTHS else 0
     span = expected(series, number)
     if ym: ok = abs(y * 12 + (m or 6) - (ym // 100 * 12 + ym % 100)) <= 3
-    else: ok = span is not None and span[0] <= y <= span[1]
+    else: ok = span is not None and span[0] <= y + (m or 6) / 12 <= span[1]
     return y * 100 + m if ok else 0
 
 
@@ -144,11 +145,13 @@ for h in alive:
     n = score(h, found)
     if n: best.setdefault(h[0], []).append((-n, h))
 for sid, l in best.items(): home[sid] = [h for _, h in sorted(l, key=lambda x: x[0])][:3]
+# La mejor va dos veces: en la segunda ya hay fechas con las que situar los números que quedaron fuera.
+home = {sid: [l[0], *l] for sid, l in home.items()}
 print('series encontradas:', len(home), flush=True)
 # 3. Los números. Los de la mejor serie fijan las fechas, y solo entran de otra los que encajen entre ellos.
 got = 0
 with open(OUT, 'a', encoding='utf8') as out:
-    for turn in range(3):
+    for turn in range(4):
         wanted = [(i, sid, n, ym, '{1} Vol {2} {0}'.format(n, *home[sid][turn][1:])) for sid, l in left.items() if len(home.get(sid, [])) > turn for i, n, ym in l if i in todo]
         dates = []
         for k in range(0, len(wanted), 50):

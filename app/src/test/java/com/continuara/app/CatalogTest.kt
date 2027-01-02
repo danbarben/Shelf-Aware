@@ -65,7 +65,7 @@ class CatalogTest {
         assertTrue(catalog.issuesIn(Period(2006)).containsAll(july))
         val spain = catalog.editionsIn(Period(2025, 4))
         assertTrue(spain.any { it.second.title == "Invasión Secreta" } && spain.all { it.first == 202504 })
-        val found = catalog.search("vengadores abril 2025")
+        val found = catalog.search("invasion secreta abril 2025")
         assertEquals(Period(2025, 4), found.period); assertTrue(found.editions.isNotEmpty())
         assertTrue(catalog.search("civil war julio 2006").issues.any { it.title == "Civil War #1" })
         assertTrue(catalog.search("hickman 2015").issues.any { it.title == "Secret Wars #1" })

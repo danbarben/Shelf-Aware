@@ -120,7 +120,7 @@ abstract class Screens {
         list().performScrollToNode(hasText("Línea temporal")); wait("Sigue por aquí"); wait("Civil War #3"); shot("7-sigue$suffix")
         rule.onAllNodes(hasText("2006") and hasClickAction()).onFirst().performClick(); rule.waitForIdle(); wait("Aniquilación"); shot("7b-ano$suffix")
         tap("Colección"); wait("1 edición con"); wait("1 de 8 leídos"); shot("8-coleccion$suffix")
-        tap("Buscar"); wait("Colecciones españolas"); shot("9a-buscar$suffix")
+        tap("Buscar"); wait("Por fecha"); shot("9a-buscar$suffix")
         rule.onNode(hasSetTextAction()).performTextInput("house of m 3"); wait("Números USA"); shot("9-buscar$suffix")
         tap("Ajustes"); wait("Clave de Comic Vine"); shot("10-ajustes$suffix")
     }
