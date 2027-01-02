@@ -218,8 +218,77 @@ class Catalog(context: Context) {
     fun editionsByCode(code: String): List<Edition> =
         list("SELECT $EDITION FROM isbn b JOIN edition e ON e.id=b.edition_id WHERE b.code=? ORDER BY e.line, e.sort", code) { it.edition() }
 
-    /** Busca «civil war 3», «Civil War #3» o «marvel saga 24». */
+    /** Autores cuyo nombre contiene todas las palabras; primero los que se llaman justo así y los más prolíficos. */
+    private fun authors(words: List<String>): List<Author> =
+        if (words.isEmpty() || words.all { it.length < 3 }) emptyList() else list(
+            "SELECT $AUTHOR FROM author a WHERE ${words.joinToString(" AND ") { "(' '||a.key) LIKE ?" }} ORDER BY (' '||a.key LIKE ?) DESC, a.writes+a.draws DESC LIMIT 8",
+            *words.map { "% $it%" }.toTypedArray(), "% ${words.joinToString(" ")}",
+        ) { it.author() }
+
+    private fun Cursor.author() = Author(getString(0), getString(1), getInt(2), getInt(3))
+
+    fun author(id: String): Author? = list("SELECT $AUTHOR FROM author a WHERE a.key=?", id) { it.author() }.firstOrNull()
+
+    /** Los que más números firman en el catálogo. */
+    fun topAuthors(): List<Author> = list("SELECT $AUTHOR FROM author a ORDER BY a.writes+a.draws DESC LIMIT 12") { it.author() }
+
+    /** Guionistas y dibujantes de estos números, del que más firma al que menos. */
+    fun credits(issueIds: Collection<String>): Pair<List<Author>, List<Author>> {
+        val all = issueIds.chunked(400).flatMap { part ->
+            list("SELECT $AUTHOR,c.role FROM credit c JOIN author a ON a.id=c.author_id WHERE c.issue_id IN (${part.joinToString(",") { "?" }})", *part.toTypedArray()) { it.author() to it.getInt(4) }
+        }
+        fun of(role: Int) = all.filter { it.second == role }.groupingBy { it.first }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
+        return of(1) to of(2)
+    }
+
+    /** Series en las que firma, de la más nueva a la más antigua. [role]: 0 todo, 1 guion, 2 dibujo. */
+    fun runs(author: String, role: Int): List<Run> = list(
+        "SELECT s.id,s.title,s.vol,s.year,COUNT(DISTINCT i.id),MIN(NULLIF(i.ym,0)),MAX(i.ym) FROM credit c JOIN author a ON a.id=c.author_id JOIN issue i ON i.id=c.issue_id " +
+            "JOIN series s ON s.id=i.series_id WHERE a.key=? AND (?='0' OR c.role=CAST(? AS INT)) GROUP BY s.id ORDER BY MAX(i.ym) DESC, s.key", author, "$role", "$role",
+    ) { Run(it.series(), it.getInt(5), it.getInt(6)) }
+
+    /** Tomos españoles en los que firma al menos la mitad de los números, del más nuevo al más antiguo. */
+    fun signed(author: String, role: Int): List<Signed> = list(
+        "WITH mine AS (SELECT DISTINCT c.issue_id AS id FROM credit c JOIN author a ON a.id=c.author_id WHERE a.key=? AND (?='0' OR c.role=CAST(? AS INT))), " +
+            "hits AS (SELECT x.edition_id AS id, COUNT(DISTINCT x.issue_id) AS n FROM issue_edition x JOIN mine ON mine.id=x.issue_id GROUP BY x.edition_id) " +
+            "SELECT $EDITION,hits.n,(SELECT COUNT(DISTINCT issue_id) FROM issue_edition WHERE edition_id=e.id) AS total FROM hits JOIN edition e ON e.id=hits.id WHERE e.book=1 AND hits.n*2>=total ORDER BY e.sort DESC",
+        author, "$role", "$role",
+    ) { Signed(it.edition(), it.getInt(9), it.getInt(10)) }
+
+    /** Números USA con esa fecha de portada. */
+    fun issuesIn(p: Period): List<Issue> = list("$ISSUE WHERE i.ym BETWEEN CAST(? AS INT) AND CAST(? AS INT) ORDER BY i.ym, s.key, i.pos", "${p.from}", "${p.to}") { it.issue() }
+
+    /** Ediciones españolas publicadas entonces, con su mes. */
+    fun editionsIn(p: Period): List<Pair<Int, Edition>> =
+        list("SELECT $EDITION,e.sort/1000 FROM edition e WHERE e.sort BETWEEN CAST(? AS INT) AND CAST(? AS INT) ORDER BY e.sort/1000, e.book DESC, e.line, e.sort", "${p.from * 1000}", "${p.to * 1000 + 999}") { it.getInt(9) to it.edition() }
+
+    /** Busca «civil war 3», «Civil War #3», «marvel saga 24», «hickman» o «vengadores mayo 2012». */
     fun search(text: String): Results {
+        val dated = Period.find(text, java.util.Calendar.getInstance().get(java.util.Calendar.YEAR))
+        val plain = plain(text)
+        if (dated == null) return plain
+        val (period, rest) = dated
+        val words = rest.split(' ').filter { it.isNotEmpty() }
+        if (words.isEmpty()) return plain.copy(period = period)
+        fun title(col: String) = words.joinToString(" AND ") { "(' '||$col) LIKE ?" }
+        val args = words.map { "% $it%" }.toTypedArray()
+        val range = arrayOf("${period.from}", "${period.to}")
+        // El resto puede ser el título o el autor.
+        val issues = list(
+            "$ISSUE WHERE i.ym BETWEEN CAST(? AS INT) AND CAST(? AS INT) AND ((${title("s.key")}) OR i.id IN (SELECT c.issue_id FROM credit c JOIN author a ON a.id=c.author_id WHERE ${title("a.key")})) ORDER BY (s.key=?) DESC, i.ym, s.key, i.pos LIMIT 80",
+            *range, *args, *args, rest,
+        ) { it.issue() }
+        val editions = list(
+            "SELECT $EDITION FROM edition e WHERE e.sort BETWEEN CAST(? AS INT) AND CAST(? AS INT) AND ${title("e.key")} ORDER BY e.book DESC, e.sort LIMIT 60",
+            "${period.from * 1000}", "${period.to * 1000 + 999}", *args,
+        ) { it.edition() }
+        return plain.copy(
+            issues = (plain.issues + issues).distinctBy { it.id }, editions = (plain.editions + editions).distinctBy { it.id },
+            authors = (plain.authors + authors(words)).distinct(), period = period,
+        )
+    }
+
+    private fun plain(text: String): Results {
         val words = key(text).split(' ').filter { it.isNotEmpty() }
         if (words.isEmpty()) return Results()
         val number = Regex("#\\s*([0-9.]+)").find(text)?.groupValues?.get(1)
@@ -245,7 +314,7 @@ class Catalog(context: Context) {
             *args(words), *(if (number != null) arrayOf(number) else emptyArray()),
         ) { it.edition() }
         val events = events().filter { e -> words.all { w -> " ${key(e.title + " " + e.original)}".contains(" $w") } }
-        return Results(events, issues, series, editions)
+        return Results(events, issues, series, editions, authors(words))
     }
 
     data class Results(
@@ -253,14 +322,17 @@ class Catalog(context: Context) {
         val issues: List<Issue> = emptyList(),
         val series: List<Series> = emptyList(),
         val editions: List<Edition> = emptyList(),
+        val authors: List<Author> = emptyList(),
+        val period: Period? = null,
     ) {
-        val isEmpty get() = events.isEmpty() && issues.isEmpty() && series.isEmpty() && editions.isEmpty()
+        val isEmpty get() = authors.isEmpty() && period == null && events.isEmpty() && issues.isEmpty() && series.isEmpty() && editions.isEmpty()
     }
 
     companion object {
         /** Distancia, en números, a la que un evento todavía es contexto de la serie. */
         private const val NEAR = 36
         private const val EVENT = "id,title,original,year,ord,summary,source,prev,next,summary_en"
+        private const val AUTHOR = "a.key,a.name,a.writes,a.draws"
         private const val EDITION = "e.id,e.name,e.title,e.line,e.book,e.publisher,e.date,e.url,e.cover"
         private const val COLS = "i.id,s.id,s.title,s.vol,s.year,i.number,i.ym,i.cover"
         private const val ISSUE = "SELECT $COLS FROM issue i JOIN series s ON s.id=i.series_id"

@@ -29,15 +29,20 @@ La tarea `.github/workflows/catalogo.yml` se ejecuta cada lunes, y también al c
 
 1. `tools/fetch_sources.py` pide a Universo Marvel solo las páginas que han cambiado. Lo reciente se revisa cada semana; las series antiguas, cada cuatro, y el resto de fichas y meses, cada trece.
 2. `tools/build_catalog.py` rehace el catálogo.
-3. `tools/check_catalog.py` lo compara con el publicado. Si ha perdido datos, no se publica.
-4. Las pruebas de la app comprueban que lo entiende.
-5. Se publica en la versión `catalogo` del repositorio: `catalogo-v1.json` y los datos comprimidos.
+3. `tools/fetch_credits.py` pide a Marvel Database (CC BY-SA) los autores y la fecha de los números nuevos. Los demás están en `tools/creditos.tsv`.
+4. `tools/check_catalog.py` lo compara con el publicado. Si ha perdido datos, no se publica.
+5. Las pruebas de la app comprueban que lo entiende.
+6. Se publica en la versión `catalogo` del repositorio: `catalogo-v1.json` y los datos comprimidos.
 
 La app (`CatalogUpdate`) lo mira una vez al día, comprueba la suma SHA-256 y lo estrena al volver a abrirse. Si cambian las tablas, sube a la vez el 1 de `catalogo-v1.json` en la tarea y `SCHEMA` en la app: así las apps antiguas nunca reciben un catálogo que no entienden.
 
 Los eventos nuevos se añaden a mano en `tools/`. Al subirlos, llegan a las apps sin instalar otra versión.
 
 Para rehacerlo en tu equipo: `python3 tools/fetch_sources.py fuentes && python3 tools/build_catalog.py fuentes`. La primera descarga tarda cerca de media hora.
+
+## Buscar por autor y por fecha
+
+La búsqueda entiende autores («Hickman»), fechas («mayo 2006», «05/2006», «2006») y fechas con serie o autor («vengadores 2012»): ver `Period.find` y `Catalog.search`. `AuthorScreen` muestra los tomos en los que alguien firma al menos la mitad de los números y sus series USA; `DateScreen`, todo lo publicado en un año o un mes. La fecha USA es la de portada.
 
 ## La línea de luz
 

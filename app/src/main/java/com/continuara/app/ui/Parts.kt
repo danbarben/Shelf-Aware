@@ -82,6 +82,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.continuara.app.Services
 import com.continuara.app.data.Edition
+import com.continuara.app.data.Period
 import com.continuara.app.data.Issue
 import com.continuara.app.data.Role
 import com.continuara.app.data.ymText
@@ -97,6 +98,9 @@ class Nav(
     val series: (String) -> Unit = {},
     val edition: (String) -> Unit = {},
     val news: () -> Unit = {},
+    val author: (String) -> Unit = {},
+    /** Lo publicado en un año o un mes. */
+    val date: (Period) -> Unit = {},
     val scan: () -> Unit = {},
     /** Busca un código ya leído o escrito. */
     val code: (String) -> Unit = {},

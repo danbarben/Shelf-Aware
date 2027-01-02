@@ -19,6 +19,7 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -27,6 +28,7 @@ import androidx.compose.ui.test.performScrollToIndex
 import com.continuara.app.data.Translator
 import com.continuara.app.data.Wiki
 import okhttp3.OkHttpClient
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import coil3.SingletonImageLoader
@@ -259,6 +261,17 @@ class ScreensFlowsTest : Screens() {
         rule.waitUntilAtLeastOneExists(hasContentDescription("Borrar"), 10_000); rule.onNode(hasContentDescription("Borrar")).performClick()
         tap("Buscar"); rule.onNode(hasSetTextAction()).performTextInput("siege 1"); wait("Siege #1"); tap("Siege #1"); wait("De qué va")
         see("Sí: Invasión Secreta y Civil War."); rule.waitForIdle(); shot("15b-asedio"); see("Vengadores Desunidos"); shot("15c-asedio")
+    }
+
+    @Test fun autoresYFechas() {
+        wait("¿Qué cómic tienes entre manos?")
+        tap("Buscar"); wait("Por fecha"); wait("Por autor"); shot("18-buscar")
+        rule.onNode(hasSetTextAction()).performTextInput("hickman"); wait("Autores"); shot("18b-autores")
+        tap("Jonathan Hickman"); wait("Sus tomos en España"); shot("18c-autor"); back()
+        rule.onNode(hasSetTextAction()).performTextClearance(); rule.onNode(hasSetTextAction()).performTextInput("julio 2006")
+        wait("Publicado en jul 2006"); tap("Publicado en jul 2006"); rule.waitUntil(10_000) { rule.onAllNodes(hasScrollToNodeAction()).fetchSemanticsNodes().size >= 2 }; shot("18d-fecha")
+        rule.onNodeWithText("España (", substring = true).performClick(); rule.waitForIdle(); shot("18e-fecha-espana")
+        rule.onNodeWithText("USA (", substring = true).performClick(); rule.waitForIdle(); rule.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(hasText("Civil War #1")); tap("Civil War #1"); wait("Guion: Mark Millar"); wait("Dibujo: Steve McNiven"); shot("18f-firmas")
     }
 
     @Test fun novedades() {

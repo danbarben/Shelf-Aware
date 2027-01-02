@@ -14,6 +14,7 @@ import com.continuara.app.Languages
 import com.continuara.app.t
 import com.continuara.app.tn
 import com.continuara.app.data.Edition
+import com.continuara.app.data.Period
 import com.continuara.app.R
 import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.OutlinedButton
@@ -95,9 +96,14 @@ fun SearchScreen(padding: PaddingValues, initial: String = "") {
         val code = Catalog.barcode(text)
         if (code != null) Button({ nav.code(code) }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { Text(t(R.string.add_isbn)) }
         val r = results
+        val top = load { it.catalog.topAuthors() }.orEmpty()
         if (r == null) {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp + padding.calculateBottomPadding())) {
                 item { Note(t(R.string.search_help)) }
+                item { Heading(t(R.string.by_date)) }
+                item { Link(t(R.string.pick_date)) { nav.date(Period(java.util.Calendar.getInstance().get(java.util.Calendar.YEAR))) } }
+                item { Heading(t(R.string.by_author)) }
+                item { AuthorChips(top) }
                 item { Heading(t(R.string.spanish_lines)) }
                 item {
                     FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -109,6 +115,11 @@ fun SearchScreen(padding: PaddingValues, initial: String = "") {
             if (code == null)
             Note(t(R.string.nothing_search, text))
         } else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp + padding.calculateBottomPadding())) {
+            r.period?.let { p -> item { TextRow(t(R.string.published_in, p.text), t(R.string.published_sub)) { nav.date(p) } } }
+            if (r.authors.isNotEmpty()) {
+                item { Heading(t(R.string.authors)) }
+                items(r.authors, key = { "a" + it.id }) { TextRow(it.name, it.work()) { nav.author(it.id) } }
+            }
             if (r.events.isNotEmpty()) {
                 item { Heading(t(R.string.events)) }
                 items(r.events, key = { "v" + it.id }) { TextRow(it.title, "${it.original}, ${it.year}") { nav.event(it.id) } }
@@ -170,7 +181,7 @@ fun CodeScreen(code: String, choose: (Edition) -> Unit) {
 }
 
 @Composable
-private fun TextRow(title: String, sub: String, onClick: () -> Unit) {
+fun TextRow(title: String, sub: String, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp)) {
         Text(title, style = MaterialTheme.typography.titleMedium)
         Text(sub, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -68,6 +68,7 @@ class CatalogStore(private val context: Context) {
             "series" to "id,title,key,vol,year", "issue" to "id,series_id,number,ym,pos,cover", "edition" to "id,name,title,line,book,publisher,date,url,num,key,sort,cover",
             "issue_edition" to "issue_id,edition_id,story", "isbn" to "code,edition_id", "event" to "id,title,original,year,ord,summary,source,prev,next,summary_en",
             "event_item" to "event_id,pos,issue_id,label,role", "stage" to "pos,title,title_en,text,text_en", "context" to "event_id,pos,must,needs,issue_id,why,why_en", "synopsis" to "issue_id,text,text_en",
+            "author" to "id,key,name,writes,draws", "credit" to "issue_id,author_id,role",
         )
     }
 }

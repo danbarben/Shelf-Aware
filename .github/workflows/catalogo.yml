@@ -54,17 +54,25 @@ jobs:
       - name: Descargar lo que haya cambiado
         run: python3 tools/fetch_sources.py fuentes ${{ github.event_name == 'push' && '--solo-faltan' || '' }}
 
+      - name: Construir el catálogo
+        run: |
+          cp app/src/main/assets/catalog.db anterior.db
+          python3 tools/build_catalog.py fuentes
+
+      # Si Marvel Database no responde, los números nuevos salen sin autor y se reintenta a la semana siguiente.
+      - name: Añadir autores y fechas
+        if: github.event_name != 'push'
+        continue-on-error: true
+        run: |
+          python3 tools/fetch_credits.py app/src/main/assets/catalog.db fuentes/creditos.tsv
+          python3 tools/build_catalog.py fuentes
+
       - name: Guardar las fuentes
         if: always()
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: fuentes
           key: fuentes-${{ github.run_id }}-${{ github.run_attempt }}
-
-      - name: Construir el catálogo
-        run: |
-          cp app/src/main/assets/catalog.db anterior.db
-          python3 tools/build_catalog.py fuentes
 
       - name: Comparar con el publicado
         env:

@@ -38,6 +38,9 @@ import kotlinx.coroutines.Dispatchers
 import com.continuara.app.ui.LocalOwned
 import com.continuara.app.ui.CodeScreen
 import com.continuara.app.data.Edition
+import com.continuara.app.data.Period
+import com.continuara.app.ui.AuthorScreen
+import com.continuara.app.ui.DateScreen
 import com.continuara.app.data.Catalog
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
@@ -164,7 +167,7 @@ fun Root(services: Services, dark: Boolean) {
         fun go(kind: String, id: String) = controller.navigate("$kind/${Uri.encode(id)}")
         Nav(
             event = { go("event", it) }, issue = { go("issue", it) }, series = { go("series", it) }, edition = { go("edition", it) },
-            news = { controller.navigate("news") }, scan = scan, code = ::code, back = { controller.popBackStack() },
+            news = { controller.navigate("news") }, author = { go("author", it) }, date = { controller.navigate("date/${it.year * 100 + it.month}") }, scan = scan, code = ::code, back = { controller.popBackStack() },
         ) to { code: String, e: Edition ->
             // El 977 de la prensa vale para toda una serie: no identifica un tomo concreto.
             if (!code.startsWith("977")) services.user.saveCode(code, e.id)
@@ -199,6 +202,8 @@ fun Root(services: Services, dark: Boolean) {
                 composable("series/{id}") { SeriesScreen(it.id()) }
                 composable("edition/{id}") { EditionScreen(it.id()) }
                 composable("news") { NewsScreen() }
+                composable("author/{id}") { AuthorScreen(it.id()) }
+                composable("date/{id}") { e -> e.id().toInt().let { DateScreen(Period(it / 100, it % 100)) } }
                 composable("code/{id}") { e -> val code = e.id(); CodeScreen(code) { choose(code, it) } }
             }
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { SnackbarHost(snackbar, Modifier.navigationBarsPadding().imePadding().padding(bottom = if (route == "home") 88.dp else 0.dp)) }

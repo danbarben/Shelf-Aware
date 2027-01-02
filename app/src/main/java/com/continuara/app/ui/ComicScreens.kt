@@ -17,6 +17,7 @@ import com.continuara.app.data.SynopsisRepo
 import com.continuara.app.data.Synopsis
 import kotlin.math.absoluteValue
 import kotlinx.coroutines.launch
+import com.continuara.app.data.Author
 import com.continuara.app.data.Edition
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.semantics.semantics
@@ -63,7 +64,7 @@ import com.continuara.app.data.Step
 import com.continuara.app.data.ymText
 
 private class Sequence(val issues: List<Issue>, val start: Int)
-private class IssueInfo(val issue: Issue, val series: List<Issue>, val events: List<Membership>, val editions: List<Edition>, val reading: Reading)
+private class IssueInfo(val credits: Pair<List<Author>, List<Author>>, val issue: Issue, val series: List<Issue>, val events: List<Membership>, val editions: List<Edition>, val reading: Reading)
 
 /** Ficha de un número. Deslizando la portada se avanza por el orden del evento o, si no hay, por la serie. */
 @Composable
@@ -87,7 +88,7 @@ private fun IssuePager(sequence: Sequence) {
     val scope = rememberCoroutineScope()
     val pager = rememberPagerState(sequence.start) { sequence.issues.size }
     val issue = sequence.issues[pager.currentPage]
-    val info = loadRecent("info/${issue.id}") { sv -> IssueInfo(issue, sv.catalog.issuesOfSeries(issue.seriesId), sv.catalog.memberships(issue.id), sv.catalog.editionsOf(issue.id), sv.catalog.reading(listOf(issue))) }
+    val info = loadRecent("info/${issue.id}") { sv -> IssueInfo(sv.catalog.credits(listOf(issue.id)), issue, sv.catalog.issuesOfSeries(issue.seriesId), sv.catalog.memberships(issue.id), sv.catalog.editionsOf(issue.id), sv.catalog.reading(listOf(issue))) }
     val tint = coverTint(s.covers.sources(issue).firstOrNull(), issue.seriesTitle)
     val list = rememberLazyListState()
     Detail(if (list.pastHeader()) issue.title else "", tint) { m ->
@@ -135,6 +136,7 @@ private fun IssuePager(sequence: Sequence) {
             }
             // Al deslizar, la ficha anterior no se muestra bajo la portada nueva.
             if (info == null || info.issue.id != issue.id) return@LazyColumn
+            item(key = "autores") { Credits(info.credits) }
             item(key = "sinopsis") { SynopsisBlock(issue) }
             if (issue.usaCover == null && !user.covers.containsKey(issue.id)) item { Note(t(R.string.spanish_cover), Modifier.padding(top = 8.dp)) }
             item(key = "contexto") { ContextBefore(info.reading) }
@@ -272,6 +274,7 @@ fun EditionScreen(id: String) {
     val open = openUrl()
     val user = LocalServices.current.user
     val data = loadRecent("tomo/$id") { s -> s.catalog.edition(id)?.let { e -> s.catalog.contents(id).let { Triple(e, it, s.catalog.reading(it)) } } }
+    val credits = loadRecent("firmas/$id") { s -> s.catalog.credits(s.catalog.contents(id).map { it.id }) }
     val edition = data?.first
     val tint = coverTint(edition?.cover, edition?.line.orEmpty())
     val list = rememberLazyListState()
@@ -299,6 +302,7 @@ fun EditionScreen(id: String) {
                     }
                 }
             }
+            credits?.let { item(key = "autores") { Credits(it) } }
             if (issues.isNotEmpty()) item(key = "contexto") { ContextBefore(data.third, neighbours = true) }
             item { Heading(t(R.string.contains)) }
             items(issues, key = { it.id }) { IssueRow(it) }

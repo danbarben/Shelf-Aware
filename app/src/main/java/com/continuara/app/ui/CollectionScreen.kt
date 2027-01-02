@@ -176,12 +176,12 @@ fun CollectionScreen(padding: PaddingValues, search: () -> Unit) {
 
 /** El filtro activo se ve de un vistazo, igual que la pestaña elegida. */
 @Composable
-private fun strong() = MaterialTheme.colorScheme.let {
+fun strong() = MaterialTheme.colorScheme.let {
     FilterChipDefaults.filterChipColors(selectedContainerColor = it.primary, selectedLabelColor = it.onPrimary, selectedTrailingIconColor = it.onPrimary)
 }
 
 @Composable
-private fun Menu(label: String, on: Boolean, options: List<Pair<String, () -> Unit>>) {
+fun Menu(label: String, on: Boolean, options: List<Pair<String, () -> Unit>>) {
     var open by remember { mutableStateOf(false) }
     Box {
         FilterChip(on, { open = true }, { Text(label) }, trailingIcon = { Icon(Icons.Default.ArrowDropDown, null) }, colors = strong())

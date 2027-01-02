@@ -300,6 +300,8 @@ if os.path.exists(db): os.remove(db)
 c = sqlite3.connect(db)
 c.executescript('''PRAGMA page_size=4096;
 CREATE TABLE series(id TEXT PRIMARY KEY, title TEXT, key TEXT, vol INT, year INT) WITHOUT ROWID;
+CREATE TABLE author(id INTEGER PRIMARY KEY, key TEXT, name TEXT, writes INT, draws INT);
+CREATE TABLE credit(issue_id TEXT, author_id INT, role INT, PRIMARY KEY(issue_id, author_id, role)) WITHOUT ROWID;
 CREATE TABLE issue(id TEXT PRIMARY KEY, series_id TEXT, number TEXT, ym INT, pos INT, cover TEXT) WITHOUT ROWID;
 CREATE TABLE edition(id TEXT PRIMARY KEY, name TEXT, title TEXT, line TEXT, book INT, publisher TEXT, date TEXT, url TEXT, num TEXT, key TEXT, sort INT, cover TEXT) WITHOUT ROWID;
 CREATE TABLE issue_edition(issue_id TEXT, edition_id TEXT, story INT, PRIMARY KEY(issue_id,edition_id,story)) WITHOUT ROWID;
@@ -322,7 +324,24 @@ def cover(i):
 
 usados = {i[0] for i in issues.values()}
 c.executemany('INSERT INTO series VALUES(?,?,?,?,?)', [(s, t, key(t), v, y) for s, (t, v, y) in series.items() if s in usados])
+# Autores y fechas de portada, de Marvel Database: ver fetch_credits.py. Lo de la fuente principal manda.
+CRED = {}
+for p in (HERE + '/creditos.tsv', W + '/creditos.tsv'):
+    if os.path.exists(p):
+        for l in open(p, encoding='utf8'):
+            i, ym, *quien = l.rstrip('\n').split('\t')
+            if i in issues: CRED[i] = (int(ym), *([n for n in q.split(';') if key(n)] for q in quien))
+for i, (ym, *_) in CRED.items():
+    if not issues[i][2] and ym % 100: issues[i][2] = ym
 c.executemany('INSERT INTO issue VALUES(?,?,?,?,?,?)', [(i, *v, cover(i)) for i, v in issues.items()])
+grafias, firmas = collections.defaultdict(collections.Counter), set()
+for i, (_, *quien) in CRED.items():
+    for papel, lista in enumerate(quien, 1):
+        for n in lista: grafias[key(n)][n] += 1; firmas.add((key(n), i, papel))
+AUT = {k: n for n, k in enumerate(sorted(grafias), 1)}
+c.executemany('INSERT INTO author VALUES(?,?,?,?,?)', [(AUT[k], k, v.most_common(1)[0][0], 0, 0) for k, v in grafias.items()])
+c.executemany('INSERT INTO credit VALUES(?,?,?)', [(i, AUT[k], p) for k, i, p in firmas])
+c.execute('UPDATE author SET writes=(SELECT COUNT(*) FROM credit WHERE author_id=author.id AND role=1), draws=(SELECT COUNT(*) FROM credit WHERE author_id=author.id AND role=2)')
 c.executemany('INSERT INTO edition VALUES(?,?,?,?,?,?,?,?,?,?,?,?)', [(*e, 'esp/' + e[0]) for e in EDS.values()])
 c.executemany('INSERT OR IGNORE INTO issue_edition VALUES(?,?,?)', links)
 c.executemany('INSERT INTO isbn VALUES(?,?)', [(x, e) for e in EDS for x in codigos(e)])
@@ -375,7 +394,7 @@ for l in open(HERE + '/en/sinopsis.txt', encoding='utf8'):
     else: num, t = l.rstrip('\n').split(' ', 1); SIN_EN[f"{sid}#{num.replace('-', '')}"] = t
 if set(SIN_EN) != set(SIN): sys.exit(f'en/sinopsis.txt no casa con sinopsis.tsv: {set(SIN_EN) ^ set(SIN)}')
 c.executemany('INSERT INTO synopsis VALUES(?,?,?)', [(i, t, SIN_EN[i]) for i, t in SIN.items()])
-c.executescript('CREATE INDEX i1 ON issue(series_id); CREATE INDEX i2 ON issue_edition(edition_id); CREATE INDEX i3 ON event_item(issue_id); CREATE INDEX i4 ON issue(number);')
+c.executescript('CREATE INDEX i1 ON issue(series_id); CREATE INDEX i2 ON issue_edition(edition_id); CREATE INDEX i3 ON event_item(issue_id); CREATE INDEX i4 ON issue(number); CREATE INDEX i5 ON credit(author_id); CREATE INDEX i6 ON issue(ym); CREATE INDEX i7 ON edition(sort);')
 c.commit(); c.execute('VACUUM'); c.close()
 open(ASSETS + '/catalog.version', 'w').write(hashlib.sha1(open(db, 'rb').read()).hexdigest()[:12] + f'\n{int(time.time() // 60)}\n')
 print(len(series), 'series', len(issues), 'números', sum(1 for i in issues.values() if i[2]), 'con fecha', len(EDS), 'ediciones', sum(e[4] for e in EDS.values()), 'tomos', len(ITEMS), 'pasos', sum(1 for i in ITEMS if i[2]), 'enlazados', os.path.getsize(db) // 1024, 'KB')

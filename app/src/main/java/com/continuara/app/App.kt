@@ -27,7 +27,7 @@ import java.util.concurrent.TimeUnit
 
 class Services(context: Context) {
     val http = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS)
-        .addInterceptor { it.proceed(it.request().newBuilder().header("User-Agent", "ShelfAware/1.8.1 (Android)").build()) }.build()
+        .addInterceptor { it.proceed(it.request().newBuilder().header("User-Agent", "ShelfAware/1.9 (Android)").build()) }.build()
     val catalog = Catalog(context)
     val user = UserStore(context)
     private val wiki = Wiki(http)

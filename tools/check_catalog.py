@@ -20,9 +20,9 @@ for name, sql in {
     'Series': 'SELECT COUNT(*) FROM series', 'Números USA': 'SELECT COUNT(*) FROM issue', 'Números con fecha': 'SELECT COUNT(*) FROM issue WHERE ym>0',
     'Ediciones españolas': 'SELECT COUNT(*) FROM edition', 'Tomos': 'SELECT COUNT(*) FROM edition WHERE book=1', 'Correspondencias': 'SELECT COUNT(*) FROM issue_edition',
     'Códigos de barras': 'SELECT COUNT(*) FROM isbn', 'Eventos': 'SELECT COUNT(*) FROM event', 'Lecturas enlazadas': 'SELECT COUNT(*) FROM event_item WHERE issue_id IS NOT NULL',
-    'Sinopsis': 'SELECT COUNT(*) FROM synopsis',
+    'Sinopsis': 'SELECT COUNT(*) FROM synopsis', 'Autores': 'SELECT COUNT(*) FROM author', 'Números con autor': 'SELECT COUNT(DISTINCT issue_id) FROM credit',
 }.items():
-    a, b = one(old, sql), one(new, sql)
+    a, b = one(old, sql) if {'author', 'credit'}.isdisjoint(sql.split()) or ('author', 'id') in shape(old) else 0, one(new, sql)
     print(f'| {name} | {a} | {b} |')
     if b < a * .99: bad.append(f'{name}: baja de {a} a {b}')
 

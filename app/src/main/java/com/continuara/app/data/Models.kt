@@ -65,6 +65,49 @@ data class Edition(
     val cover get() = coverUrl(coverRef)
 }
 
+/** Guionista o dibujante. [id] es su nombre normalizado: no cambia de un catálogo a otro. */
+data class Author(val id: String, val name: String, val writes: Int, val draws: Int)
+
+/** Lo que ha firmado un autor dentro de una serie. */
+data class Run(val series: Series, val first: Int, val last: Int)
+
+/** Un tomo y cuántos de sus números firma el autor. */
+data class Signed(val edition: Edition, val count: Int, val total: Int)
+
+/** Un año entero o, si [month] no es 0, uno de sus meses. */
+data class Period(val year: Int, val month: Int = 0) {
+    val from get() = year * 100 + month.coerceAtLeast(0)
+    val to get() = if (month == 0) year * 100 + 12 else from
+    val text get() = if (month == 0) "$year" else ymText(from)
+
+    companion object {
+        /** Primer cómic de Marvel. */
+        const val FIRST = 1939
+        private val NAMES = listOf(
+            "ene enero jan january", "feb febrero february", "mar marzo march", "abr abril apr april", "may mayo", "jun junio june",
+            "jul julio july", "ago agosto aug august", "sep sept septiembre september", "oct octubre october", "nov noviembre november", "dic diciembre dec december",
+        ).map { it.split(' ') }
+
+        /** Separa la fecha de lo demás: «vengadores mayo de 2012», «05/2012» o «2012». */
+        fun find(text: String, thisYear: Int): Pair<Period, String>? {
+            Regex("(?<![\\d/-])(\\d{1,2})[/-](\\d{4})(?![\\d/-])").find(text)?.let { m ->
+                val (month, year) = m.destructured.let { (a, b) -> a.toInt() to b.toInt() }
+                if (month in 1..12 && year in FIRST..thisYear + 1) return Period(year, month) to Catalog.key(text.removeRange(m.range))
+            }
+            if (Regex("#\\s*\\d").containsMatchIn(text)) return null
+            val words = Catalog.key(text).split(' ').toMutableList()
+            val at = words.indexOfLast { it.length == 4 && (it.toIntOrNull() ?: 0) in FIRST..thisYear + 1 }
+            if (at < 0) return null
+            val year = words.removeAt(at).toInt()
+            var before = at - 1
+            if (words.getOrNull(before) in setOf("de", "del", "of")) before--
+            val month = NAMES.indexOfFirst { words.getOrNull(before) in it } + 1
+            if (month > 0) repeat(at - before) { words.removeAt(before) }
+            return Period(year, month) to words.joinToString(" ")
+        }
+    }
+}
+
 /** Algo que conviene leer antes o después: un evento entero o la serie que empieza en [issue]. */
 data class Related(val event: Event?, val issue: Issue?, val must: Boolean, val why: String, val main: List<Issue>) {
     val key get() = event?.id ?: issue!!.id
